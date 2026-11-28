@@ -353,6 +353,7 @@ git_q worktree add -q "$W/w1"; git_q worktree add -q "$W/w3"
 expect_out "带着主线 Spec 副本的工作区照常收录并启动" "已关联 feat-t-000002" at "$W/w1" bash scripts/ai-task-pool.sh intake "另一个工作区里的需求"
 [ -f process/task-pool/T-000002.md ] && [ ! -e "$W/w1/process/task-pool/T-000002.md" ] \
   && ok_msg "任务文件写进主工作区的任务池" || ng_msg "任务文件没有写进主工作区的任务池"
+[ ! -e process/task-pool/.lock ] && ok_msg "收录之后不留锁" || ng_msg "收录之后锁还在"
 [ -d "$W/w1/process/specs/active/feat-t-000002" ] && [ ! -e process/specs/active/feat-t-000002 ] \
   && ok_msg "Spec 建在收录它的工作区里" || ng_msg "Spec 没有建在收录它的工作区里"
 file_has    "别的工作区里的需求来源仍是仓库内的相对路径" "$W/w1/process/specs/active/feat-t-000002/requirements.md" '`process/task-pool/T-000002.md`'
@@ -362,15 +363,15 @@ same        "各工作区的 list 输出相同" "$(bash scripts/ai-task-pool.sh 
 case "$(bash scripts/ai-task-pool.sh list)" in *关联异常*) ng_msg "别的工作区里在做的任务被标成关联异常" ;; *) ok_msg "别的工作区里在做的任务显示进行中" ;; esac
 mkdir process/task-pool/.lock
 expect_fail "任务池的锁全仓库只有一把" "另一进程修改" at "$W/w1" bash scripts/ai-task-pool.sh add "锁着的时候"
-rmdir process/task-pool/.lock
-# 任务池目录写不进去（用一个按 $FAKE_FAIL 失败的 mkdir 模拟宿主限制了写入范围）：报真实原因，不说有别的进程
-mkdir -p "$TMP/fakebin2"; printf '%s\n' '#!/usr/bin/env bash' 'case "$*" in $FAKE_FAIL) exit 1 ;; esac' 'exec /usr/bin/mkdir "$@"' >"$TMP/fakebin2/mkdir"; chmod +x "$TMP/fakebin2/mkdir"
-out=$(cd "$W/w1" && FAKE_FAIL='*/task-pool/.*' PATH="$TMP/fakebin2:$PATH" bash scripts/ai-task-pool.sh add "任务池写不进去的时候" 2>&1); rc=$?
+[ -z "$(ls -A process/task-pool | grep '^\.w')" ] && ok_msg "撞锁之后，试探用的目录没有留在任务池里" || ng_msg "试探用的目录留在了任务池里"
+# 锁建不出来、任务池里又建不了别的东西（用一个假的 mkdir 让试探失败，模拟宿主限制了写入范围）：报写不进去，不说有别的进程
+mkdir -p "$TMP/fakebin2"; printf '%s\n' '#!/usr/bin/env bash' 'case "$*" in */task-pool/.w*) exit 1 ;; esac' 'exec /usr/bin/mkdir "$@"' >"$TMP/fakebin2/mkdir"; chmod +x "$TMP/fakebin2/mkdir"
+out=$(cd "$W/w1" && PATH="$TMP/fakebin2:$PATH" bash scripts/ai-task-pool.sh add "任务池写不进去的时候" 2>&1); rc=$?
 case "$rc:$out" in 0:*|*另一进程*) ng_msg "任务池写不进去时的提示不对" "$out" ;; *写不进去*) ok_msg "任务池写不进去时报真实原因" ;; *) ng_msg "任务池写不进去时的提示不对" "$out" ;; esac
-# 只有锁建不出来、事后又看不到锁（持锁的刚好放掉）：任务池是可写的，仍报另一进程
-out=$(cd "$W/w1" && FAKE_FAIL='*/.lock' PATH="$TMP/fakebin2:$PATH" bash scripts/ai-task-pool.sh add "撞锁之后锁刚好被放掉的时候" 2>&1); rc=$?
-case "$rc:$out" in 0:*|*写不进去*) ng_msg "撞锁被误报成任务池写不进去" "$out" ;; *另一进程*) ok_msg "撞锁之后锁刚好被放掉，仍报另一进程" ;; *) ng_msg "撞锁时的提示不对" "$out" ;; esac
-[ -z "$(ls -A process/task-pool | grep '^\.w')" ] && ok_msg "试探用的目录没有留在任务池里" || ng_msg "试探用的目录留在了任务池里"
+rmdir process/task-pool/.lock
+: >process/task-pool/.lock          # 锁现在是个文件；旧脚本留下的是目录，上面两条用的就是目录
+expect_fail "锁是文件时同样挡回" "另一进程修改" at "$W/w1" bash scripts/ai-task-pool.sh add "锁着的时候"
+rm -f process/task-pool/.lock
 st=$(bash scripts/ai-gate.sh status)
 [ "$(printf '%s\n' "$st" | grep -c 'feat-t-000002 ')" = 1 ] && printf '%s\n' "$st" | grep -q "别的工作区.*w1" \
   && ok_msg "status 列出别的工作区在途的 Spec" || ng_msg "status 没有列出别的工作区在途的 Spec" "$st"
@@ -394,6 +395,11 @@ git init -q --separate-git-dir "$W/sg.git" "$W/sg" && cp -r "$M/scripts" "$M/har
   && (cd "$W/sg" && git add -A && git_q commit -qm fixture && git worktree add -q "$W/sg2") >/dev/null
 expect_out  "--separate-git-dir 的布局：任务文件收进所在工作区自己的任务池" "已收集 T-000001：process/task-pool/T-000001.md" at "$W/sg2" bash scripts/ai-task-pool.sh add "这种布局里的需求"
 [ ! -e "$W/sg.git/process" ] && ok_msg "--separate-git-dir 的布局：没有往 Git 目录里写" || ng_msg "--separate-git-dir 的布局：任务文件写进了 Git 目录"
+# 普通布局，但主工作区里没装脚手架（脚手架只装在别的工作区的分支上）：同样各管各的，不往主工作区写
+git init -q "$W/pm" && (cd "$W/pm" && printf 'a\n' >a.txt && git add -A && git_q commit -qm base && git worktree add -q -b adopt "$W/pm2") >/dev/null 2>&1
+cp -r "$M/scripts" "$M/harness" "$W/pm2/" && mkdir -p "$W/pm2/process/specs" && cp -r "$M/process/specs/_templates" "$W/pm2/process/specs/"
+expect_out  "主工作区没装脚手架：任务文件收进所在工作区自己的任务池" "已收集 T-000001：process/task-pool/T-000001.md" at "$W/pm2" bash scripts/ai-task-pool.sh add "脚手架只装在这个工作区里"
+[ ! -e "$W/pm/process" ] && ok_msg "主工作区没装脚手架：没有往主工作区里写" || ng_msg "主工作区没装脚手架：任务文件写进了主工作区"
 
 # 挪出去做：已经在主工作区启动并提交的 Spec，归分支名和它相同的那个工作区
 git_q worktree add -q -b feat-t-000001 "$W/w2"
