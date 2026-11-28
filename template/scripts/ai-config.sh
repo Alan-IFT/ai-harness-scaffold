@@ -19,9 +19,9 @@ ai_config_load() {
 }
 
 # 多个工作区（git worktree）：一个工作区同一时间只做一个 Spec；任务池全仓库只有主工作区那一份。
-wt_list() { # Git 的工作区清单。第一项不是工作区时不输出（主工作区是裸仓库、--separate-git-dir、子模块这类布局）：不认多个工作区，各工作区照旧各管各的
+wt_list() { # Git 的工作区清单。第一项里没装脚手架时不输出（主工作区是裸仓库、--separate-git-dir、子模块这类布局里，第一项是 Git 目录）：不认多个工作区，各工作区照旧各管各的
   local l m; l=$(git worktree list --porcelain 2>/dev/null) || return 0
-  m=${l%%$'\n'*}; [[ $'\n'"$l"$'\n' == *$'\nbare\n'* ]] || [ ! -e "${m#worktree }/.git" ] || printf '%s\n' "$l"
+  m=${l%%$'\n'*}; [ ! -e "${m#worktree }/scripts/ai-task-pool.sh" ] || printf '%s\n' "$l"
 }
 worktrees() { wt_list | sed -n 's/^worktree //p'; } # 第一个是主工作区
 main_wt() { # 在别的工作区里输出主工作区的目录；在主工作区或不在 Git 仓库里时没有输出

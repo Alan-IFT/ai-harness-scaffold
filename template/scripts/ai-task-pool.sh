@@ -32,11 +32,12 @@ task_file() {
 }
 lock_pool() {
   mkdir -p "$POOL"
+  # 锁是 bash 自己排他创建的文件，不靠 mkdir：WSL 里 uutils 的 mkdir 不排他。
   # 建不出锁时另建一个本进程专用的目录试一下：也建不出才是写不进去；不看锁在不在，持锁的可能刚好放掉
-  mkdir "$POOL/.lock" 2>/dev/null || { mkdir "$POOL/.w$$" 2>/dev/null && rmdir "$POOL/.w$$" || die "任务池目录写不进去：$POOL"; die "任务池正被另一进程修改；稍后重试（若异常中断，核实后移除 $POOL/.lock）"; }
+  (set -o noclobber; echo $$ >"$POOL/.lock") 2>/dev/null || { mkdir "$POOL/.w$$" 2>/dev/null && rmdir "$POOL/.w$$" || die "任务池目录写不进去：$POOL"; die "任务池正被另一进程修改；稍后重试（若异常中断，核实后移除 $POOL/.lock）"; }
   trap cleanup_lock EXIT
 }
-cleanup_lock() { rmdir "$POOL/.lock"; }
+cleanup_lock() { rm -f "$POOL/.lock"; }
 elsewhere() { local w; while IFS= read -r w; do [ ! -d "$w/process/specs/active/$1" ] || return 0; done < <(worktrees); return 1; } # 这个 Spec 在本仓库的某个工作区里
 status_for() {
   local f=$1 spec
