@@ -1,0 +1,64 @@
+# 任务与接力：feat-t-000061
+
+> 门禁状态以 `bash scripts/ai-gate.sh status feat-t-000061` 为准；`.gates` 由脚本维护，禁止手改。
+
+## 1. 方案
+- 思路：
+  1. 任务池的锁（`template/scripts/ai-task-pool.sh` 的 `lock_pool`）。从 `mkdir .lock` 换成 bash 自己排他创建的文件：`(set -o noclobber; echo $$ >.lock)`，和 `ai-verify.sh` 的验证锁同一个办法；放锁从 `rmdir` 换成 `rm -f`。
+     - 为什么：2026-11-28 实测，8 个进程同时抢同一个名字。WSL（Ubuntu，`mkdir (uutils coreutils) 0.8.0`）在 Linux 文件系统上 200 轮里有 51 轮被不止一个进程抢到，在 Windows 盘的目录上 100 轮里 100 轮；换成 noclobber 写文件，两处都是 0。Git Bash（GNU coreutils 8.32）两种办法都是 0。
+     - 撞锁仍然当场挡回，提示一个字不改；建不出锁时仍用「另建一个本进程专用的目录」来分辨是撞锁还是写不进去（feat-t-000060 定的，试探不需要排他）。
+     - 新旧脚本混用时仍互斥：`.lock` 无论是旧脚本建的目录还是新脚本建的文件，另一边都建不出来。旧脚本异常中断留下的目录锁，提示里本来就写着核实后移除。
+     - 没选的办法：给 `mkdir` 的结果再核对一次主人（要多几行，还是有空档）；在 README 写明 WSL 下不要并发收录（并行功能恰恰会并发收录）。
+  2. 漏判的布局（`template/scripts/ai-config.sh` 的 `wt_list`）。判定从「清单里没有 `bare` 一行，且第一项里有 `.git`」换成一个条件：第一项里装着脚手架（有 `scripts/ai-task-pool.sh`）。
+     - 为什么换而不是再加条件：`--separate-git-dir` 指到名叫 `.git` 的目录时，第一项是那个目录的上层，里面有 `.git`、清单里也没有 `bare`，Git 自己的信息分不出它不是放代码的地方。「主工作区里得有脚手架」是这些布局的共同点：裸仓库目录、Git 目录、Git 目录的上层里都没有脚本。一个条件换掉两个，feat-t-000060 审查说的「`bare` 那个条件没有断言守着」也一起没了。
+     - 连带的变化：普通布局里，主工作区当前检出的提交里没有脚手架时（比如脚手架只装在一条还没合入的分支上），别的工作区也各管各的，不往主工作区写任务文件。这和已定的做法是同一个意思：清单第一项当不了主工作区，就不认多个工作区。
+     - 这条规则对六种特殊布局和普通布局的效果，实现后用对照实验核对（AC-03），现在是推断。
+  3. 说明。
+     - `template/.agents/skills/upgrade.md` 第 1 步：补上特殊布局下各工作区各管各的；「先确认它的任务文件在主工作区的任务池里」后面写明怎么看（主工作区的 `process/task-pool/` 里有没有那个任务文件）。后一处是 feat-t-000059 升级演练的会话指出的。改了这个文件，按本仓库 `AGENTS.md` 要让没参与改动的上下文照它实际升级一次。
+     - `README.md` 两处、`README.en.md` 一处「任务池全仓库只有主工作区那一份」：`README.md`「安全与局限」加一条，写明哪些布局不认多个工作区；正文三处不逐句加限定，免得每句都带括号。
+     - `template/.agents/skills/parallel.md`「原则」里那句「下面的步骤不适用」后面补「不该等的需求照常排队」。
+     - `docs/architecture/modules/template-mechanism.md`：「为什么任务池用目录锁」改成现在的建法和实测数字；特殊布局那条改成新的判定和连带的变化；「已知而不处理的」那条里的括号补「压缩合并除外」。
+     - `docs/architecture/modules/guidance.md`：「回复里都说按这句话定了范围内的点」改成「它们认为在范围内的点」。
+  4. 自检（`template/scripts/harness-selftest.sh`）。
+     - 任务池锁的用例随新的建法调整：模拟「写不进去」要先有一把锁（建锁那一步现在是 bash 内建的重定向，假的 `mkdir` 拦不到它），再让试探失败；feat-t-000060 加的「只有锁建不出来、事后又看不到锁」那条模拟不出来了，删掉，改由 AC-01、AC-02 的并发实验核对。加一条「收录之后不留锁」。
+     - 新增「主工作区里没装脚手架」的用例。
+     - 现有的裸仓库和 `--separate-git-dir` 用例不动，它们和新用例一起守着 `wt_list` 的那个条件。
+  5. `MEMORY.md` 第 1 条补例外（维护者当面定的）。
+- 改动文件：`template/scripts/ai-task-pool.sh`、`template/scripts/ai-config.sh`、`template/scripts/harness-selftest.sh`、`template/.agents/skills/upgrade.md`、`template/.agents/skills/parallel.md`、`README.md`、`README.en.md`、`docs/architecture/modules/template-mechanism.md`、`docs/architecture/modules/guidance.md`、`MEMORY.md`。
+- 影响与风险：
+  - `.lock` 的调用方（`grep -n '\.lock' template/scripts/*.sh`）：`ai-task-pool.sh` 的 `lock_pool`、`cleanup_lock`；自检里用 `mkdir …/.lock` 模拟「锁被持着」的几处，新建法下目录占着名字同样建不出文件，这些用例的意思不变。说明里只有活文档那一条提到目录锁。
+  - 任务池里多出来的是一个 `.lock` 文件而不是目录：`pending_rows`、`list`、编号都只看 `T-*.md`，不受影响；Git 不跟踪它是因为它只存在于命令运行的那一小段时间。
+  - `wt_list` 的调用方和 feat-t-000060 相同（`worktrees`、`branch_wt`），一处判定管住全部。只有一个工作区时第一项就是当前目录，脚本正是从它的 `scripts/` 里跑起来的，条件必然成立；不在 Git 仓库里时仍然没有输出。
+  - 本仓库自己：根目录的 `scripts/ai-task-pool.sh` 是转发脚本，条件成立。
+  - 性能：两处都不多起进程。
+  - 不兼容的地方：feat-t-000060（已推送到主线，没有打 tag、没有发版）在「主工作区没装脚手架」的普通布局下，会把任务文件写进主工作区；没有项目装过那一版，不写迁移。
+
+## 2. 任务
+> 每次只做一个 `[ ]`；完成后先验证，再勾 `[x]` 并提交。
+- [ ] Task 1：脚本两处（任务池的锁、`wt_list` 的判定）
+  - 对应验收：AC-01、AC-02、AC-03、AC-07
+  - 涉及文件：`template/scripts/ai-task-pool.sh`、`template/scripts/ai-config.sh`
+  - 验证：`bash -n`；并发收录实验（WSL 两处、Git Bash，和改动前的对照）；六种特殊布局加普通布局的对照；28 次调用的对照；净增行数
+- [ ] Task 2：自检
+  - 对应验收：AC-04
+  - 涉及文件：`template/scripts/harness-selftest.sh`
+  - 验证：自检在 Git Bash、`LC_ALL=C`、WSL 下都是 0 失败；把 `wt_list` 的条件去掉再跑，记下失败的断言
+- [ ] Task 3：说明
+  - 对应验收：AC-05（升级演练除外）
+  - 涉及文件：`template/.agents/skills/upgrade.md`、`template/.agents/skills/parallel.md`、`README.md`、`README.en.md`、`docs/architecture/modules/template-mechanism.md`、`docs/architecture/modules/guidance.md`
+  - 验证：验收表里的 `grep` 和 `wc -l`；`skill/SKILL.md` 核对；自检仍全过
+- [ ] Task 4：记忆、升级演练和整体验收
+  - 对应验收：AC-05（升级演练）、AC-06、AC-07
+  - 涉及文件：`MEMORY.md`
+  - 验证：`grep`、`bash scripts/ai-check-bloat.sh`；没参与改动的上下文在临时目录里照 `upgrade.md` 升级一次，升级后自检通过；AC-07 的三条命令
+
+## 3. 发现但不碰
+> 范围外的问题只记录：位置 / 现象 / 建议归属。
+- 无
+
+## 4. WIP 接力区
+> 换工具或换会话前更新；下一个 Agent 先读这里和 `git diff`，不要推倒重写已验证的代码。
+- 当前任务：过 g1，然后从 Task 1 开始。
+- 已完成：收录（T-000061，2026-11-28）；requirements.md 和本方案。动手前的实测只有方案第 1 条里的排他性数字；第 2 条的判定还没有试过。
+- 已排除的方案：见方案第 1、2 条里「没选的办法」和「为什么换」。
+- 下一步：`bash scripts/ai-gate.sh pass feat-t-000061 g1`，提交，做 Task 1。实验脚本在系统临时目录里，重启可能被清掉；并发收录实验的做法写在 AC-01 里，布局对照用的那串命令在 `process/specs/archive/2026-11/feat-t-000060/tasks.md` 的方案里。
