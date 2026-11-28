@@ -313,6 +313,10 @@ expect_out  "有活跃 Spec 时 start-next 只提示续做" "续做活跃 Spec" 
 mkdir process/task-pool/.lock
 expect_fail "任务池锁冲突时拒绝归档" "另一进程修改" bash scripts/ai-task-pool.sh archive feat-t-000001
 rmdir process/task-pool/.lock
+# 锁是文件，Git 看得见它：.gitignore 得忽略它，进程被强杀后残留的锁才不会被提交进仓库
+mkdir -p "$TMP/ig/process/task-pool" && cp "$ROOT/.gitignore" "$TMP/ig/" 2>/dev/null
+(cd "$TMP/ig" && git init -q . && : >process/task-pool/.lock && git check-ignore -q process/task-pool/.lock) \
+  && ok_msg "任务池的锁被 .gitignore 忽略" || ng_msg "任务池的锁没有被 .gitignore 忽略：残留的锁会被提交进仓库"
 expect_fail "任务池里未过门的 Spec 不能归档" "未通过" bash scripts/ai-task-pool.sh archive feat-t-000001
 mkdir -p process/specs/archive/2026-10 && mv process/specs/active/feat-t-000001 process/specs/archive/2026-10/
 expect_out  "按优先选下一项" "下一项：T-000003（维护者指定优先）" bash scripts/ai-task-pool.sh next
@@ -395,6 +399,9 @@ git init -q --separate-git-dir "$W/sg.git" "$W/sg" && cp -r "$M/scripts" "$M/har
   && (cd "$W/sg" && git add -A && git_q commit -qm fixture && git worktree add -q "$W/sg2") >/dev/null
 expect_out  "--separate-git-dir 的布局：任务文件收进所在工作区自己的任务池" "已收集 T-000001：process/task-pool/T-000001.md" at "$W/sg2" bash scripts/ai-task-pool.sh add "这种布局里的需求"
 [ ! -e "$W/sg.git/process" ] && ok_msg "--separate-git-dir 的布局：没有往 Git 目录里写" || ng_msg "--separate-git-dir 的布局：任务文件写进了 Git 目录"
+# 就地改成裸仓库、目录里还留着脚手架的文件：看的是清单里的 bare，不是那个目录里有什么
+git clone -q "$M" "$W/ib" && git -C "$W/ib" worktree add -q -b ib2 "$W/ib2" && git -C "$W/ib" config core.bare true
+expect_out  "就地改成的裸仓库：任务文件收进所在工作区自己的任务池" "已收集 T-000002：process/task-pool/T-000002.md" at "$W/ib2" bash scripts/ai-task-pool.sh add "就地改成裸仓库以后"
 # 普通布局，但主工作区里没装脚手架（脚手架只装在别的工作区的分支上）：同样各管各的，不往主工作区写
 git init -q "$W/pm" && (cd "$W/pm" && printf 'a\n' >a.txt && git add -A && git_q commit -qm base && git worktree add -q -b adopt "$W/pm2") >/dev/null 2>&1
 cp -r "$M/scripts" "$M/harness" "$W/pm2/" && mkdir -p "$W/pm2/process/specs" && cp -r "$M/process/specs/_templates" "$W/pm2/process/specs/"
