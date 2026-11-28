@@ -64,7 +64,7 @@ flowchart TB
 
 To switch tools, have the new one run `bash scripts/ai-resume.sh owner`. It summarizes gate status, the current Spec's progress and uncommitted changes.
 
-A request that should not wait for the one in progress runs in parallel in a separate Git worktree. Every worktree works on one Spec at a time and shares the task pool kept in the main worktree; formal verification runs one at a time across worktrees, as long as they all use the same kind of `bash` (Git Bash and WSL do not see each other's lock); a Spec is archived in the main worktree after its branch is merged. This applies to an ordinary repository layout: with a bare main repository, `--separate-git-dir`, or a project that is itself a submodule, the scripts ignore the other worktrees and each one keeps its own task pool.
+A request that should not wait for the one in progress runs in parallel in a separate Git worktree. Every worktree works on one Spec at a time and shares the task pool kept in the main worktree; formal verification runs one at a time across worktrees, as long as they all use the same kind of `bash` (Git Bash and WSL do not see each other's lock); a Spec is archived in the main worktree after its branch is merged. This applies to an ordinary repository layout: when the repository itself is bare and all code lives in added worktrees (the first line of `git worktree list` says `(bare)`), with `--separate-git-dir`, or in a project that is itself a submodule, the scripts ignore the other worktrees and each one keeps its own task pool.
 
 ## Architecture
 
