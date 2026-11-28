@@ -3,7 +3,7 @@
 > 门禁状态以 `bash scripts/ai-gate.sh status feat-t-000061` 为准；`.gates` 由脚本维护，禁止手改。
 
 ## 1. 方案
-- 思路：
+- 思路：6 条候选和那条记忆例外逐条处理；脚本只动两处（任务池的锁换一种建法，漏判的布局换一个判定条件），其余是说明和自检。
   1. 任务池的锁（`template/scripts/ai-task-pool.sh` 的 `lock_pool`）。从 `mkdir .lock` 换成 bash 自己排他创建的文件：`(set -o noclobber; echo $$ >.lock)`，和 `ai-verify.sh` 的验证锁同一个办法；放锁从 `rmdir` 换成 `rm -f`。
      - 为什么：2026-11-28 实测，8 个进程同时抢同一个名字。WSL（Ubuntu，`mkdir (uutils coreutils) 0.8.0`）在 Linux 文件系统上 200 轮里有 51 轮被不止一个进程抢到，在 Windows 盘的目录上 100 轮里 100 轮；换成 noclobber 写文件，两处都是 0。Git Bash（GNU coreutils 8.32）两种办法都是 0。
      - 撞锁仍然当场挡回，提示一个字不改；建不出锁时仍用「另建一个本进程专用的目录」来分辨是撞锁还是写不进去（feat-t-000060 定的，试探不需要排他）。
