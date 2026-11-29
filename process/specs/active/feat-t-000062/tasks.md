@@ -21,11 +21,11 @@
 
 ## 2. 任务
 > 每次只做一个 `[ ]`；完成后先验证，再勾 `[x]` 并提交。
-- [ ] Task 1：自检加一条断言
+- [x] Task 1：自检加一条断言
   - 对应验收：AC-01、AC-06
   - 涉及文件：`template/scripts/harness-selftest.sh`
   - 验证：自检在 Git Bash、`LC_ALL=C`、WSL 下都是 0 失败；`ai-task-pool.sh` 换回 `e809034` 的版本再跑，记下失败的断言
-- [ ] Task 2：升级说明、并行指南、README
+- [x] Task 2：升级说明、并行指南、README
   - 对应验收：AC-02、AC-03、AC-05、AC-06
   - 涉及文件：`template/.agents/skills/upgrade.md`、`template/.agents/skills/parallel.md`、`README.md`、`README.en.md`
   - 验证：验收表里的 `grep`、`wc -l`、`awk`；`skill/SKILL.md` 核对；自检仍全过
@@ -40,7 +40,13 @@
 
 ## 4. WIP 接力区
 > 换工具或换会话前更新；下一个 Agent 先读这里和 `git diff`，不要推倒重写已验证的代码。
-- 当前任务：过 g1，然后从 Task 1 开始。
-- 已完成：收录（T-000062，2026-11-28，先暂缓，同一天维护者让做）；requirements.md 和本方案。
+- 当前任务：Task 3（两次升级演练在跑）。
+- 已完成：收录（T-000062，2026-11-28，先暂缓，同一天维护者让做）；requirements.md 和本方案；g1。起点是 `9b1ed94`。
+- 已完成：Task 1（2026-11-28）。自检加了「任务池的锁不靠 mkdir 排他」一条，打印「133 项断言，失败 0 项」，Git Bash、`LC_ALL=C`、WSL 三处相同（改动前 132 项）。`ai-task-pool.sh` 换回 `e809034` 的版本（`mkdir` 建锁）再跑，失败 2 项：新加的这一条，和它连带的一条（旧脚本当成拿到了锁、多收录了一条任务，后面「挪走以后主工作区不再被它挡住」跟着失败）。
+- 已完成：Task 2（2026-11-28）。
+  - AC-02：`upgrade.md`、`parallel.md`、`README.md` 里「带 `(bare)`」和「没有 `scripts/ai-task-pool.sh`」各命中 1 处；`parallel.md` 仍是 23 行；`template/AGENTS.md` 没有改动。
+  - AC-03：第 1 步拆成总述加两条分支，按字符数量是 121、180、211 字，改动前是单独一行 420 字；三处 `grep` 各命中 1 处。验收表里写的是用 `awk` 量，实际 `awk` 在这里按字节算、量出来的也不是第 1 步，所以改用 Python 按字符逐行量的。别的步骤里超过 300 字的两行（第 5、6 步）是原有的，没有动。
+  - AC-05：两处 `grep` 各命中 1 处。
+  - AC-06（到这一步）：`template/scripts/` 下除自检外、`harness/`、`template/harness/`、`template/process/`、`skill/` 都没有改动。`skill/SKILL.md` 核对过：它只说升级时读所选版本的升级说明，没有复述第 1 步的内容，不用改。
 - 已排除的方案：见 requirements.md「不做」。
 - 下一步：`bash scripts/ai-gate.sh pass feat-t-000062 g1`，提交，做 Task 1。本需求归档后要推送并发版（维护者 2026-11-28 明说的，原话在任务文件里）：以往的做法是在归档提交上打带说明的 tag `vX.Y.Z`，再在托管平台上建同名的发布页，正文分「破坏性变更 / 新增 / 其他 / 升级」。
