@@ -13,7 +13,7 @@
 
 ## 2. 任务
 > 每次只做一个 `[ ]`；完成后先验证，再勾 `[x]` 并提交。
-- [ ] Task 1：改 `skill/SKILL.md` 的两句话
+- [x] Task 1：改 `skill/SKILL.md` 的两句话
   - 对应验收：AC-01、AC-02
   - 涉及文件：`skill/SKILL.md`
   - 验证：`grep -c '报错的是还不是 Git 仓库' skill/SKILL.md` 为 0；`git diff` 只有这两处

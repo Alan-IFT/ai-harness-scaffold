@@ -11,7 +11,7 @@ description: 给新项目或已有代码项目接入 ai-harness 跨 IDE 开发�
 - **脚手架仓库**：本文件所在目录的上一级，以其中存在 `template/AGENTS.md` 为准；找不到就停下报告路径，不凭记忆重建。选版本和升级基线都要完整历史：`git -C <仓库> rev-parse --is-shallow-repository` 为 `true` 时先 `git -C <仓库> fetch --unshallow`。
 - **要装的版本**：用户点名了版本就用它；否则先 `git -C <仓库> fetch --tags`（失败就停下问人），取 `git -C <仓库> tag --sort=-v:refname` 的第一个；没有 tag 才用 HEAD。用 `git -C <仓库> rev-parse <版本>^{commit}` 得到完整提交号。
 - **要装的文件**：`git -C <仓库> ls-tree -r --name-only <版本> template` 列出的文件，去掉 `template/` 前缀后就是目标项目里的相对路径。内容用 `git -C <仓库> show <版本>:<路径>` 取，在 bash 里重定向写入。不在该版本里的文件不装。
-- **目标项目**：从对话或当前工作区确定；有多个候选又判断不了时再问。目标目录在某个 Git 仓库里、自己却不是一个工作区的根时，先问人：在目标目录里 `git rev-parse --show-prefix` 输出了子目录路径（如 `newapp/`），或者 `git rev-parse --is-inside-work-tree` 输出 `false`（裸仓库、Git 目录里）；这两条命令报错的是还不是 Git 仓库，照常往下。用户所在的工作区还没接入、项目又有多个 Git 工作区（`git worktree list` 不止一行）时，在第一行那个目录里接入：脚本把它当主工作区，它里面装着脚手架，别的工作区才共用它的任务池。第一行带 `(bare)`，或者那个目录不是放项目文件的地方（用了 `--separate-git-dir`、项目本身是子模块时，它是 Git 目录）时，各工作区各管各的，在用户所在的工作区里接入。用户所在的工作区已经接入的，按下一条办，不到别的工作区另装。
+- **目标项目**：从对话或当前工作区确定；有多个候选又判断不了时再问。目标目录在某个 Git 仓库里、自己却不是一个工作区的根时，先问人：在目标目录里 `git rev-parse --show-prefix` 输出了子目录路径（如 `newapp/`），或者 `git rev-parse --is-inside-work-tree` 输出 `false`（裸仓库、Git 目录里）；这两条命令报 `not a git repository` 的是还不是 Git 仓库，照常往下；报别的错的停下问人。用户所在的工作区还没接入、项目又有多个 Git 工作区（`git worktree list` 不止一行）时，在第一行那个目录里接入：脚本把它当主工作区，它里面装着脚手架，别的工作区才共用它的任务池。第一行带 `(bare)`，或者那个目录不是放项目文件的地方（用了 `--separate-git-dir`、项目本身是子模块时，它是 Git 目录）时，各工作区各管各的，在用户所在的工作区里接入。用户所在的工作区已经接入的，按下一条办，不到别的工作区另装。
 - **已接入**：目标项目有 `.ai-harness/version` 时不要重装，读所选版本的升级说明（`git -C <仓库> show <版本>:template/.agents/skills/upgrade.md`），按它升级或降级。
 
 ## 1. 新项目（空目录或只有 `.git`）
@@ -29,6 +29,6 @@ description: 给新项目或已有代码项目接入 ai-harness 跨 IDE 开发�
 ## 3. 收尾（新旧项目都做）
 1. 写 `.ai-harness/version`，只一行 `commit=<所装版本的完整提交号>`；升级时靠它取回接入时的模板。
 2. 运行 `bash scripts/harness-selftest.sh`、`bash scripts/ai-check-bloat.sh`、`bash scripts/ai-gate.sh status`，修好后提交。
-3. 报告：接入了哪些文件、冲突怎么处理的、实际跑过哪些验证、还剩哪些事要人决定；并告诉用户各项目通用的个人偏好放 `~/.ai-harness/PREFERENCES.md`。脚手架是为本次临时克隆的，结束前删除这份临时克隆。
+3. 报告：接入了哪些文件、冲突怎么处理的、实际跑过哪些验证、还剩哪些事要人决定；并告诉用户各项目通用的个人偏好放 `~/.ai-harness/PREFERENCES.md`。脚手架是本次克隆到临时目录的，结束前删除这份克隆；用户给的本机路径不删。
 
 用户负责架构、权限和阈值这类必须由人取舍的事；AI 负责执行、写项目文档和验证。之后各个 AI 工具都靠项目里的 `AGENTS.md`、Spec、活文档和 Git 接力。
