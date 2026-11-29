@@ -33,15 +33,15 @@
 | 20 | Birgitta Böckeler：Harness engineering for coding agent users（2026-04-02） | guides（事前引导）+ sensors（事后反馈），计算型与推理型，快的检查往前放；同一问题反复出现就改 harness | 规则、指南、活文档是 guides；`verify.conf`（计算型）、独立审查（推理型）、`ai-gate.sh`（计算型）是 sensors；同类问题反复出现才提议改规则（`template/AGENTS.md:38`） | 已覆盖；持续漂移检查（死代码、依赖扫描）是项目自己的事 |
 | 21 | Kief Morris：Humans and Agents in Software Engineering Loops（2026-03-04） | 人在循环之上：不满意时改 harness 而不是改产物；agent 提改进建议、人批准 | 记忆、活文档、「提议写进本文件，由人决定」（`template/AGENTS.md:38`） | 已覆盖 |
 
-- 改动文件：看 Q1 的答复。A 不改；B 只改 `docs/architecture/modules/guidance.md`；C 先在系统临时目录实测，结果决定改不改 `template/.agents/skills/parallel.md` 或脚本。
-- 影响与风险：A、B 不动规则、指南和脚本，接入项目升级时没有差别。C 改到脚本时，接入项目升级会带上，要按 `MEMORY.md` 先核对接入项目的用法。
+- 改动文件：维护者选 B（2026-11-29），只改 `docs/architecture/modules/guidance.md:19` 的「没测的」清单。
+- 影响与风险：本仓库自己的活文档，不在 `template/` 里，不装进接入项目；不动规则、指南和脚本，README、`skill/SKILL.md` 与自检不受影响。
 
 ## 2. 任务
 > 每次只做一个 `[ ]`；完成后先验证，再勾 `[x]` 并提交。
-- [ ] Task 1：按 Q1 的答复落地（答复后补全）
+- [ ] Task 1：在并行那条的「没测的」清单里补「宿主自己建的工作区（游离 HEAD、建在仓库目录里）」
   - 对应验收：AC-02、AC-03
-  - 涉及文件：`docs/architecture/modules/guidance.md`（B）
-  - 验证：`git diff --stat`、`bash scripts/ai-check-bloat.sh`、`bash scripts/ai-verify.sh --spec feat-t-000065`
+  - 涉及文件：`docs/architecture/modules/guidance.md`
+  - 验证：`git diff -- . ':(exclude)process'` 只有这一处；`bash scripts/ai-check-bloat.sh`；`bash scripts/ai-verify.sh --spec feat-t-000065`
 
 ## 3. 发现但不碰
 > 范围外的问题只记录：位置 / 现象 / 建议归属。
