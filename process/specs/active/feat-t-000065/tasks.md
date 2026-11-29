@@ -11,7 +11,7 @@
 ### 逐篇评估
 | # | 文章 | 可借鉴的做法 | 脚手架现状 | 结论 |
 | :-- | :-- | :-- | :-- | :-- |
-| 1 | Anthropic：Building a C compiler（2026-02-05） | `current_tasks/` 锁文件领任务；进度文件、「失败尝试」文档；测试输出短、错误放一行、详情进日志；验证器要近乎完美；16 个 agent 撞同一个 bug 时并行没用 | 任务池加锁、任务文件记「关联 Spec」（`template/scripts/ai-task-pool.sh:33`）；WIP「已排除的方案」（`template/process/specs/_templates/tasks.md:26`）；失败只打末尾 20 行并脱敏（`template/scripts/ai-verify.sh`）、接手不读整份测试输出（`template/AGENTS.md:6`）；零用例必须失败（`template/harness/verify.conf:4`）；互相依赖的排队（`template/.agents/skills/parallel.md:4`） | 已覆盖 |
+| 1 | Anthropic：Building a C compiler（2026-02-05） | `current_tasks/` 锁文件领任务；进度文件、「失败尝试」文档；测试输出短、错误放一行、详情进日志；验证器要近乎完美；16 个 agent 撞同一个 bug 时并行没用 | 任务池加锁（`template/scripts/ai-task-pool.sh:33`）、任务文件记「关联 Spec」（同文件 `:44`、`:60-62`）；WIP「已排除的方案」（`template/process/specs/_templates/tasks.md:26`）；失败只打末尾 20 行并脱敏（`template/scripts/ai-verify.sh`）、接手不读整份测试输出（`template/AGENTS.md:6`）；零用例必须失败（`template/harness/verify.conf:4`）；互相依赖的排队（`template/.agents/skills/parallel.md:4`） | 已覆盖 |
 | 2 | Anthropic：Harness design for long-running apps（2026-03-24） | 生成与评审分离、评审要调得挑剔；动手前协商「做什么、怎么验」；每个组件都编码了一个「模型做不到」的假设，换代后一次去掉一个看影响 | 运动员与裁判分离（`template/.agents/skills/code-review.md:4`）；g1 要求验收标准带证据；持续做减法（`docs/architecture/decisions/ADR-0003-three-gates-no-compat-code.md:23`）、本仓库评估外部做法时不引入被淘汰的（`MEMORY.md:11`） | 已覆盖；上下文重置、冲刺拆分不引入 |
 | 3 | Claude Code：Best practices | 给能返回通过 / 失败的检查；规则屡被忽略就改成确定性检查；规则文件只写读仓库读不到的、控制在 200 行内；纠正两次不行就重来 | g2（`template/AGENTS.md:33`）；能写成检查的写成检查（`template/AGENTS.md:38`）；`AGENTS_MAX_LINES=120`、活文档只写「为什么」；连续失败亮黄卡、回退并 reset（`template/scripts/ai-verify.sh`） | 已覆盖；hook、`/goal`、`/clear` 依赖宿主 |
 | 4 | Claude Code：Power user tips | 3~5 个 worktree 会话并行；一个写计划、另一个审；出错回到规划重来；被纠正的错记进规则文件 | `parallel.md`；「需人决定：是」先让独立上下文审方案（`template/.agents/skills/new-spec.md`）；纠正当场写 `MEMORY.md`（`template/AGENTS.md:38`） | 已覆盖；`/batch`、沙箱、定时任务依赖宿主 |
@@ -49,11 +49,13 @@
 
 ## 3. 发现但不碰
 > 范围外的问题只记录：位置 / 现象 / 建议归属。
-- 无
+- 审查改进建议 1（引用行号写偏，属于新写内容与事实不符）已当场改：评估表第 1 行补上「关联 Spec」的行号。
+- 审查改进建议 2：评估表引 `feat-t-000059/review.md:79` 作「关键问题 2」，该行是第二位审查者的汇总行，数字属实，不改。
+- 审查改进建议 3：Q1 选项 B 写「末尾『没测的』清单里加一项」，实际插在清单中间；不违反 AC-02，Q1 是维护者选定时的原文，不改。
 
 ## 4. WIP 接力区
 > 换工具或换会话前更新；下一个 Agent 先读这里和 `git diff`，不要推倒重写已验证的代码。
-- 当前任务：g2 / g3
-- 已完成：21 篇读完 20 篇，评估表写好（Task 1）；Q1 维护者选 B；`guidance.md:19` 已改（Task 2）
+- 当前任务：归档
+- 已完成：21 篇读完 20 篇，评估表写好（Task 1）；Q1 维护者选 B；`guidance.md:19` 已改（Task 2）；g2 通过；独立审查关键问题 0、建议 3
 - 已排除的方案：见评估表各行结论；Q1 的 A、C
 - 下一步：改 `guidance.md:19`，正式验证，独立审查，归档
