@@ -375,6 +375,10 @@ case "$rc:$out" in 0:*|*另一进程*) ng_msg "任务池写不进去时的提示
 rmdir process/task-pool/.lock
 : >process/task-pool/.lock          # 锁现在是个文件；旧脚本留下的是目录，上面两条用的就是目录
 expect_fail "锁是文件时同样挡回" "另一进程修改" at "$W/w1" bash scripts/ai-task-pool.sh add "锁着的时候"
+# 锁不靠 mkdir 排他（WSL 里 uutils 的 mkdir 不排他）：让 mkdir 对锁总是「成功」，那把文件锁仍然挡得住
+mkdir -p "$TMP/fakebin3"; printf '%s\n' '#!/usr/bin/env bash' 'case "$*" in */task-pool/.lock) exit 0 ;; esac' 'exec /usr/bin/mkdir "$@"' >"$TMP/fakebin3/mkdir"; chmod +x "$TMP/fakebin3/mkdir"
+out=$(cd "$W/w1" && PATH="$TMP/fakebin3:$PATH" bash scripts/ai-task-pool.sh add "mkdir 不排他的时候" 2>&1); rc=$?
+case "$rc:$out" in 0:*|*已收集*) ng_msg "任务池的锁靠的是 mkdir：mkdir 不排他时两个进程都拿得到" "$out" ;; *另一进程*) ok_msg "任务池的锁不靠 mkdir 排他" ;; *) ng_msg "mkdir 不排他时的提示不对" "$out" ;; esac
 rm -f process/task-pool/.lock
 st=$(bash scripts/ai-gate.sh status)
 [ "$(printf '%s\n' "$st" | grep -c 'feat-t-000002 ')" = 1 ] && printf '%s\n' "$st" | grep -q "别的工作区.*w1" \
