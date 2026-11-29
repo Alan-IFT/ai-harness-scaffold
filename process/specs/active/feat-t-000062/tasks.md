@@ -29,18 +29,24 @@
   - 对应验收：AC-02、AC-03、AC-05、AC-06
   - 涉及文件：`template/.agents/skills/upgrade.md`、`template/.agents/skills/parallel.md`、`README.md`、`README.en.md`
   - 验证：验收表里的 `grep`、`wc -l`、`awk`；`skill/SKILL.md` 核对；自检仍全过
-- [ ] Task 3：两次升级演练和整体验收
+- [x] Task 3：两次升级演练和整体验收
   - 对应验收：AC-04、AC-06
   - 涉及文件：`process/specs/active/feat-t-000062/tasks.md`
   - 验证：两次演练的结果；AC-06 的命令
 
 ## 3. 发现但不碰
 > 范围外的问题只记录：位置 / 现象 / 建议归属。
-- 无
+- `template/.agents/skills/upgrade.md` 第 5 步「`.gitignore` 和 `.gitattributes` 只补缺的行」/ 模板里是把一行改了（`process/task-pool/.lock/` 去掉结尾斜杠），不是新增一行；两次演练一次补了新行、旧行留着，一次把旧行原地换掉，两种做法升级后都正常 / 候选，项目指南；真有项目因此出错再写明
+- `template/.agents/skills/upgrade.md` 第 6 步 / 检查命令只查一个文件非空、项目又没有测试时，两次演练的会话都没有把它提给人（一次说是示例项目，一次说没有测试所以不在「有测试却只跑 lint」之列）/ 原有的写法，本次没动；候选，项目指南
 
 ## 4. WIP 接力区
 > 换工具或换会话前更新；下一个 Agent 先读这里和 `git diff`，不要推倒重写已验证的代码。
-- 当前任务：Task 3（两次升级演练在跑）。
+- 当前任务：三个任务都做完了；接下来正式验证和独立审查。
+- 已完成：Task 3（2026-11-28）。两次升级演练，都是没参与改动的会话（宿主默认模型的 subagent），沙箱装着 `c35b34c` 那版，点名升到 `697ac94`（改完说明之后的提交）。
+  - 裸仓库加两个工作区：它写的是「`git worktree list` 第一行是 `notes.git (bare)`，按新版的 bare 分支处理」，只在所在的工作区里升级，另一个工作区没动，并把要问人的话原样写了出来（要不要跟着用新版、各自升级还是把分支合过去）。版本文件是目标提交，自检「133 项断言，失败 0 项」，工作区干净。
+  - 普通布局加一个同名分支的工作区（里面有在途 Spec）：它写的是「第一行是 `notes`，不是 bare，里面有 `scripts/ai-task-pool.sh`，所以升级就在这里做」，核对了那个工作区的任务文件在主工作区的任务池里，没有动那个工作区；第 5 步补上了 `.gitignore` 的新行。版本文件、自检（133 项，失败 0 项）、工作区状态都对。
+  - 两次都按新版第 1 步的两条分支走对了，各只跑了一次。它们指出的别的地方记在「发现但不碰」。
+  - AC-06（最终）：`git diff --stat 9b1ed94 -- template/scripts ':(exclude)template/scripts/harness-selftest.sh' harness template/harness template/process skill` 无输出。
 - 已完成：收录（T-000062，2026-11-28，先暂缓，同一天维护者让做）；requirements.md 和本方案；g1。起点是 `9b1ed94`。
 - 已完成：Task 1（2026-11-28）。自检加了「任务池的锁不靠 mkdir 排他」一条，打印「133 项断言，失败 0 项」，Git Bash、`LC_ALL=C`、WSL 三处相同（改动前 132 项）。`ai-task-pool.sh` 换回 `e809034` 的版本（`mkdir` 建锁）再跑，失败 2 项：新加的这一条，和它连带的一条（旧脚本当成拿到了锁、多收录了一条任务，后面「挪走以后主工作区不再被它挡住」跟着失败）。
 - 已完成：Task 2（2026-11-28）。
