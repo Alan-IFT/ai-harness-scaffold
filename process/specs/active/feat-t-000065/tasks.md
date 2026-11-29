@@ -42,7 +42,7 @@
   - 对应验收：AC-01
   - 涉及文件：`process/specs/active/feat-t-000065/tasks.md`
   - 验证：`grep -c '^| [0-9]' process/specs/active/feat-t-000065/tasks.md` 输出 21，与链接汇总的 21 篇逐一对得上
-- [ ] Task 2：在并行那条的「没测的」清单里补「宿主自己建的工作区（游离 HEAD、建在仓库目录里）」
+- [x] Task 2：在并行那条的「没测的」清单里补「宿主自己建的工作区（游离 HEAD、建在仓库目录里）」。括号里两个特征的出处：游离 HEAD 是 Codex app 托管工作区（worktree 文档，据抓取摘要）；建在仓库目录里是 Claude Code 的 `--worktree`，文档 `code.claude.com/docs/en/worktrees` 原文写默认建在仓库根目录的 `.claude/worktrees/<name>/`、新分支 `worktree-<name>`（2026-11-29 核对）
   - 对应验收：AC-02、AC-03
   - 涉及文件：`docs/architecture/modules/guidance.md`
   - 验证：`git diff -- . ':(exclude)process'` 只有这一处；`bash scripts/ai-check-bloat.sh`；`bash scripts/ai-verify.sh --spec feat-t-000065`
@@ -53,7 +53,7 @@
 
 ## 4. WIP 接力区
 > 换工具或换会话前更新；下一个 Agent 先读这里和 `git diff`，不要推倒重写已验证的代码。
-- 当前任务：Task 2
-- 已完成：21 篇读完 20 篇，评估表写好（Task 1）；Q1 维护者选 B
+- 当前任务：g2 / g3
+- 已完成：21 篇读完 20 篇，评估表写好（Task 1）；Q1 维护者选 B；`guidance.md:19` 已改（Task 2）
 - 已排除的方案：见评估表各行结论；Q1 的 A、C
 - 下一步：改 `guidance.md:19`，正式验证，独立审查，归档
