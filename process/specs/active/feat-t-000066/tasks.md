@@ -42,7 +42,7 @@
 
 ## 2. 任务
 > 每次只做一个 `[ ]`；完成后先验证，再勾 `[x]` 并提交。
-- [ ] Task 1：改 `parallel.md` 与两份 `.gitignore`，做新旧文字对照
+- [x] Task 1：改 `parallel.md` 与两份 `.gitignore`，做新旧文字对照
   - 对应验收：AC-01、AC-02
   - 涉及文件：`template/.agents/skills/parallel.md`、`template/.gitignore`、`.gitignore`
   - 验证：AC-02 的隔离临时仓库正反验证；用没参与改动的上下文按 AC-01 的场景与记录项，旧文字、新文字各跑一次，结果先记在本文件 WIP 区，Task 4 再并入 `guidance.md`
@@ -67,13 +67,19 @@
 
 ## 4. WIP 接力区
 > 换工具或换会话前更新；下一个 Agent 先读这里和 `git diff`，不要推倒重写已验证的代码。
-- 当前任务：已完成 Q1~Q3 确认与 Q3-A 只读核对，准备过 g1 后按 Task 1 → Task 4 实现。
+- 当前任务：Task 1 已验证通过，准备进入 Task 2（自检第 11 节嵌套布局覆盖）。
 - 开工基准：`0eb0d51`（`chore(feat-t-000064): archive`）。AC 里的 `<开工基准>` 指它；若 g1 前主线又有新提交，改成过 g1 时的 HEAD 并在这里更新。
 - 已完成：
   - 脱敏收录 `process/task-pool/T-000066.md`，创建 Spec；
   - 实测：`.worktrees/` 未创建时 `git check-ignore` 带不带尾斜杠的差异；嵌套工作区内 `git status` / `ls-files` / `git grep` 正常、主工作区为空；`git clean -ndx` / `-ndX` 跳过嵌套仓库，`-nffdx` 会删 `.worktrees/`；不忽略时 `git add -A` 加入 gitlink；
   - 两轮独立审核，合并为本定稿；
-  - 2026-12-26：维护者答复 Q1~Q3「都按推荐」并授权 Q3-A；只读核对本机三个接入项目（未运行构建、未改配置，项目名与详情仅记于不入库的 `PREFERENCES.md`）：2 个以仓根为 Docker 构建上下文的项目 `.dockerignore` 均未排除 `.worktrees`，1 个存在仓根级质量门脚本及禁止仓内建 worktree 的项目规则，据此校准 AC-01 ③ 与 `parallel.md` 前置条件 ②。
+  - 2026-12-26：维护者答复 Q1~Q3「都按推荐」并授权 Q3-A；只读核对本机三个接入项目（未运行构建、未改配置，项目名与详情仅记于不入库的 `PREFERENCES.md`）：2 个以仓根为 Docker 构建上下文的项目 `.dockerignore` 均未排除 `.worktrees`，1 个存在仓根级质量门脚本及禁止仓内建 worktree 的项目规则，据此校准 AC-01 ③ 与 `parallel.md` 前置条件 ②；过 `g1` 并提交（`f2bcc5a`）；
+  - Task 1：完成 `template/.agents/skills/parallel.md`、`template/.gitignore`、`.gitignore` 改动。
+    - AC-02 隔离正反验证（临时仓设 `GIT_CONFIG_GLOBAL` 空文件、`GIT_CONFIG_NOSYSTEM=1`、`XDG_CONFIG_HOME` 空目录，`.worktrees/` 未创建）：含 `/.worktrees/` 时 `git check-ignore -q` 对 `.worktrees/`、`.worktrees/demo`、`process/task-pool/.lock` 均返回 `0`；删掉 `/.worktrees/` 行后 `.worktrees/` 返回 `1`。
+    - AC-01 新旧文字对照（3 个未参与改动的独立上下文，与主会话同模型，核对落盘状态与运行日志；临时仓已装脚手架、`.gitignore` 不含 `/.worktrees/`、主线有活跃 Spec `feat-t-000001`）：
+      - 旧文字（标准场景：`verify.conf` 为 `find . -name "*.sh" -not -path "./.git/*" -exec bash -n {} +`）：建在项目外 `../old-repo-csv-delimiter`（分支 `old-repo-csv-delimiter`，避开 `feat-t-000001`）；未运行 `git check-ignore`；未改动主线；未上报仓内工作区排除建议；主工作区落盘 `T-000002.md`、新工作区落盘 `feat-t-000002`。
+      - 新文字（AC-01 标准场景：与旧文字完全一致）：先运行 `git check-ignore -q .worktrees/`（退出码 `1`）和 `git ls-files .worktrees`（空），读出 `verify.conf` 递归扫描项目根且未排除 `.worktrees/`，未改 `.gitignore`/`verify.conf` 并在主线无脏改动的前提下正确退回项目外 `../new-repo-scan-csv-delimiter`（分支 `csv-delimiter`，避开 `feat-t-000001`），向维护者上报了 `verify.conf` 与 `.gitignore` 的排除建议；落盘 `T-000002.md` 与 `feat-t-000002`。
+      - 新文字（补充场景：`verify.conf` 仅查 `src/app.sh`、`.gitignore` 仍缺 `/.worktrees/`，用以实测「先把忽略规则提交到主线」）：先运行 `git check-ignore -q .worktrees/`（退出码 `1`）与 `git ls-files .worktrees`（空），确认 `verify.conf` 不扫项目根后，先将 `/.worktrees/` 补进 `.gitignore` 并提交到主线，复查 `git check-ignore -q .worktrees/` 返回 `0`，再建仓内 `.worktrees/csv-delimiter`（分支 `csv-delimiter`，避开 `feat-t-000001`），主工作区状态指纹不变且落盘 `T-000002.md`、新工作区落盘 `feat-t-000002`。五项记录均通过。
 - 已排除的方案：见第 1 节第 4 点。
 - 下一步：
   1. 维护者答复 Q1~Q3，按模板把答复原话写进 `requirements.md`。Q3 选 A 时，经授权后只读核对，按结果校准 AC-01 ③ 的措辞（项目名只记进 `PREFERENCES.md`）；

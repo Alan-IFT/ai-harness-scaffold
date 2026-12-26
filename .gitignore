@@ -1,4 +1,5 @@
 process/specs/active/*/.attempts
 process/task-pool/.lock
+/.worktrees/
 # 个人偏好，不入库
 /PREFERENCES.md
