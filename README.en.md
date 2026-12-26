@@ -21,7 +21,7 @@ ai-harness is a development process you install into a project: rule documents, 
 
 Requirements:
 
-- Windows with Git Bash. macOS and Linux are not supported. If your AI tool's `bash` is WSL, the gate scripts run there too, but Git is configured separately on each side, so a verification made on one can show as stale on the other, and your check command runs inside WSL.
+- Windows with Git Bash. macOS and Linux are not supported. If your AI tool's `bash` is WSL, the gate scripts run there too, but Git is configured separately on each side, so a verification made on one can show as stale on the other, and your check command runs inside WSL. If your AI tool cannot start `bash` inside its sandbox, see "Before you use it" below.
 - Git and access to GitHub.
 - An AI tool that can read `AGENTS.md` and run bash. Tested with Claude Code and Codex.
 
@@ -64,7 +64,7 @@ flowchart TB
 
 To switch tools, have the new one run `bash scripts/ai-resume.sh owner`. It summarizes gate status, the current Spec's progress and uncommitted changes.
 
-A request that should not wait for the one in progress runs in parallel in a separate Git worktree. Every worktree works on one Spec at a time and shares the task pool kept in the main worktree; formal verification runs one at a time across worktrees, as long as they all use the same kind of `bash` (Git Bash and WSL do not see each other's lock); a Spec is archived in the main worktree after its branch is merged. The AI follows `.agents/skills/parallel.md` for this. It applies to an ordinary repository layout. When the first line of `git worktree list` says `(bare)`, or that directory has no `scripts/ai-task-pool.sh`, the scripts ignore the other worktrees and each one keeps its own task pool: a bare repository with added worktrees, `--separate-git-dir`, a project that is itself a submodule, or a main worktree where the scaffold is not installed yet.
+A request that should not wait for the one in progress runs in parallel in a separate Git worktree, placed under `.worktrees/` inside the project by default (or outside the project when preconditions are not met). Every worktree works on one Spec at a time and shares the task pool kept in the main worktree; formal verification runs one at a time across worktrees, as long as they all use the same kind of `bash` (Git Bash and WSL do not see each other's lock); a Spec is archived in the main worktree after its branch is merged. The AI follows `.agents/skills/parallel.md` for this. It applies to an ordinary repository layout. When the first line of `git worktree list` says `(bare)`, or that directory has no `scripts/ai-task-pool.sh`, the scripts ignore the other worktrees and each one keeps its own task pool: a bare repository with added worktrees, `--separate-git-dir`, a project that is itself a submodule, or a main worktree where the scaffold is not installed yet.
 
 ## Architecture
 
@@ -95,6 +95,7 @@ flowchart TB
 
 - The gates run locally. They catch mistakes but are not a security boundary.
 - `ai-verify.sh` runs the `CUSTOM_CHECK` command from `harness/verify.conf`. Read that file before running the scripts on a project you don't trust.
+- **Windows sandbox limitations**: Some AI tools using workspace sandboxes (such as AppContainer) may fail to start Git Bash or WSL `bash`, or may make `.git` read-only. If Git Bash fails to start, check your Git for Windows version first: support for running inside AppContainer was added starting with the 2.98 prerelease (not tested by this repository). When your AI tool supports running inside WSL2 and your project's dependencies allow it, you may consider keeping the project on the WSL2 Linux filesystem (reduction in approval prompts not tested); do not mix Git Bash and WSL for parallel verification (they do not see each other's lock and Git configs differ, as noted above; this does not mean Linux is supported). When the common Git directory is not writable, `ai-verify.sh` runs without a lock, so stagger parallel verifications manually. Do not disable the sandbox to work around this.
 
 ## Feedback and license
 

@@ -48,7 +48,7 @@ ai-harness 是一套装进项目里的 AI 开发规范，由规则文档、Bash 
 
 ### 前置条件
 
-- Windows 与 Git Bash（只支持 Windows，macOS 和 Linux 未适配）；AI 工具调到的 `bash` 是 WSL 时，见下文「安全与局限」
+- Windows 与 Git Bash（只支持 Windows，macOS 和 Linux 未适配）；AI 工具调到的 `bash` 是 WSL，或在沙箱里跑不起 `bash` 时，见下文「安全与局限」
 - Git，能访问 GitHub
 - 一个能读 `AGENTS.md`、能跑 bash 的 AI 工具
 
@@ -121,7 +121,7 @@ flowchart TB
 
 ### 多个需求并行
 
-一个工作区同一时间只做一个 Spec。不该等在途需求的独立需求，AI 另开一个 Git 工作区（`git worktree`）来做，用的还是同样的命令：
+一个工作区同一时间只做一个 Spec。不该等在途需求的独立需求，AI 另开一个 Git 工作区（`git worktree`）来做，默认放在项目内的 `.worktrees/`（不满足前置条件时放项目目录外），用的还是同样的命令：
 
 - **任务池只有一份**：在主工作区里。在哪个工作区收录、领取，读写的都是它，编号和认领不会撞。
 - **各做各的 Spec**：每个工作区只认自己的 Spec；`ai-gate.sh status` 和接手快照也列出别的工作区在途的。
@@ -238,6 +238,7 @@ your-project/
 - **门禁不是安全边界**：门禁脚本在本地运行，防的是疏漏，防不住有意绕过。比如 `review.md` 里的「未参与实现」是声明，脚本无法核实。需要强制审批时，用代码托管平台的权限机制。
 - **配置里的命令会被执行**：`ai-verify.sh` 用 `bash -c` 执行 `harness/verify.conf` 的 `CUSTOM_CHECK`。在别人的项目上运行前，先看这个文件。
 - **同一台 Windows 上的 `bash` 不一定是同一个**：有的 AI 工具用 Git Bash，有的调到 WSL 里的 bash，取决于 PATH 里哪个在前。门禁脚本两边都能跑，但两边的 Git 配置各是各的，同一份代码算出的状态指纹可能不同，换工具接手后验证会显示过期，重跑即可。已知的两个原因：换行设置不同，所以别删 `.gitattributes` 里统一换行的那一行；只被 Windows 这边的全局忽略文件忽略的未跟踪文件，WSL 那边会计入指纹，要两边一致就把它们写进项目的 `.gitignore`。`CUSTOM_CHECK` 在调用它的那个环境里运行，依赖要两边都能用。正式验证「同一时间只跑一个」的锁也只在同一种 `bash` 里有效：两边各有各的进程号，认不出对方持着锁，可能同时跑。WSL 里的 `~` 不是 Windows 用户目录，通用偏好以 `%USERPROFILE%\.ai-harness\PREFERENCES.md` 为准。本仓库的 CI 在 Git Bash 和 Linux 上各跑一遍自检，后者替 WSL 把关，不代表支持 Linux。
+- **Windows 宿主沙箱下的限制**：部分带工作区沙箱（AppContainer 一类）的 AI 工具可能起不来 Git Bash 或 WSL `bash`，也可能把 `.git` 设为只读。Git Bash 起不来时，先检查 Git for Windows 版本：2.98 预览版起加入了在 AppContainer 里运行的支持（本仓库未实测）。宿主支持在 WSL2 内运行、项目依赖也允许时，可考虑把项目放在 WSL2 的 Linux 文件系统里运行（能减少多少授权未实测）；并行验证不要混用 Git Bash 与 WSL（原因见上一条，这也不代表本脚手架支持 Linux）。公共 Git 目录不可写时，正式验证无法加锁，多个工作区跑验证要自己错开。不要为了省授权而关掉宿主沙箱。
 - **并行只认普通的仓库布局**：`git worktree list` 第一行带 `(bare)`，或者那个目录里没有 `scripts/ai-task-pool.sh` 时，脚本不认多个工作区，各工作区各管各的任务池和归档，和只有一个工作区时一样。仓库本身是裸仓库（代码都放在 `git worktree add` 出来的目录里）、用了 `--separate-git-dir`、项目本身是子模块、主工作区还没装上脚手架，都属于这种情况；上文「任务池全仓库只有主工作区那一份」说的是普通布局。
 - **门不判断质量**：验证只说明你配置的那条命令通过了，所以它得是真能证明行为的检查；方案和代码好不好，靠独立审查和人。
 - **只有中文**：规范、模板和门禁提示都是中文，脚本也按中文字段名校验文档。
