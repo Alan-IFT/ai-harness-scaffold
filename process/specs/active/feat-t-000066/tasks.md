@@ -54,7 +54,7 @@
   - 对应验收：AC-04
   - 涉及文件：`README.md`、`README.en.md`
   - 验证：逐句对照中英文，并对照 `AGENTS.md`、ADR-0003、`self-hosting.md`、新 `parallel.md`
-- [ ] Task 4：活文档、一致性核对、体积检查与正式验证
+- [x] Task 4：活文档、一致性核对、体积检查与正式验证
   - 对应验收：AC-05
   - 涉及文件：`docs/architecture/modules/guidance.md`
   - 验证：`git diff --stat <开工基准>..HEAD -- template/scripts/` 只列出 `harness-selftest.sh`，且 `git status --porcelain -- template/scripts/` 为空；`bash scripts/ai-check-bloat.sh`；`bash scripts/ai-verify.sh --spec feat-t-000066`
@@ -67,7 +67,7 @@
 
 ## 4. WIP 接力区
 > 换工具或换会话前更新；下一个 Agent 先读这里和 `git diff`，不要推倒重写已验证的代码。
-- 当前任务：Task 3 已核对完成，准备进入 Task 4（活文档更新、一致性核对、体积检查与正式验证）。
+- 当前任务：Task 1~4 均已完成并通过正式验证，推进 g2 后交由未参与实现的独立上下文审查（g3 留待维护者人工决定）。
 - 开工基准：`0eb0d51`（`chore(feat-t-000064): archive`）。AC 里的 `<开工基准>` 指它；若 g1 前主线又有新提交，改成过 g1 时的 HEAD 并在这里更新。
 - 已完成：
   - 脱敏收录 `process/task-pool/T-000066.md`，创建 Spec；
@@ -82,6 +82,7 @@
       - 新文字（补充场景：`verify.conf` 仅查 `src/app.sh`、`.gitignore` 仍缺 `/.worktrees/`，用以实测「先把忽略规则提交到主线」）：先运行 `git check-ignore -q .worktrees/`（退出码 `1`）与 `git ls-files .worktrees`（空），确认 `verify.conf` 不扫项目根后，先将 `/.worktrees/` 补进 `.gitignore` 并提交到主线，复查 `git check-ignore -q .worktrees/` 返回 `0`，再建仓内 `.worktrees/csv-delimiter`（分支 `csv-delimiter`，避开 `feat-t-000001`），主工作区状态指纹不变且落盘 `T-000002.md`、新工作区落盘 `feat-t-000002`。五项记录均通过。
   - Task 2：`template/scripts/harness-selftest.sh` 第 11 节在首次提交前写入含 `/.worktrees/` 的 `.gitignore`，将 `w1`、`w3` 迁入 `$M/.worktrees/`（`w2`、`w4`、`w5` 留在项目外），补齐 AC-03 的 (a)(b)(c) 断言（共新增 5 条 `✅`）。`bash scripts/harness-selftest.sh` 结果：改动前 133 项断言 0 失败、第 11 节 `58s`（总 `1m43s`）；改动后 138 项断言 0 失败、第 11 节 `57s`（总 `1m38s`）。Q1 已定 A，第 10 节未加 `.worktrees/` 断言。
   - Task 3：更新 `README.md`（第 51 行、第 124 行、「安全与局限」新增一条）与 `README.en.md`（第 24 行、第 67 行、「Before you use it」新增一条），中英文逐句一致，与 `AGENTS.md`、ADR-0003、`self-hosting.md`、新 `parallel.md` 无矛盾，徽章与平台定位不变，未引入 NT API 名、issue 编号、性能倍率或统计数据。
+  - Task 4：更新 `docs/architecture/modules/guidance.md` 并行一条（补决策理由、前置条件来由、新旧文字对照结果与四项未测边界），提交 `ca3c3ea`；核对 `template/AGENTS.md`、`skill/SKILL.md`、`template/.agents/skills/upgrade.md`、`docs/architecture/modules/self-hosting.md` 均无需改动；`git diff --stat 0eb0d51..HEAD -- template/scripts/` 仅列出 `harness-selftest.sh` 且 `git status --porcelain -- template/scripts/` 为空；`ai-check-bloat.sh` 通过；`ai-verify.sh --spec feat-t-000066` 输出 PASS（98s）。
 - 已排除的方案：见第 1 节第 4 点。
 - 下一步：
   1. 维护者答复 Q1~Q3，按模板把答复原话写进 `requirements.md`。Q3 选 A 时，经授权后只读核对，按结果校准 AC-01 ③ 的措辞（项目名只记进 `PREFERENCES.md`）；
