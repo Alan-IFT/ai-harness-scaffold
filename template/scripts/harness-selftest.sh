@@ -342,6 +342,7 @@ printf 'a\n' >"$M/src/a.txt"
 cat >"$M/harness/verify.conf" <<'CONF'
 CUSTOM_CHECK='p="$(git rev-parse --git-common-dir)/port"; mkdir "$p" 2>/dev/null || exit 1; sleep 2; rmdir "$p"'
 CONF
+printf '/.worktrees/\n' >"$M/.gitignore"
 cd "$M" || exit 1
 git init -q . && git add -A && git_q commit -qm fixture || exit 1
 MB=$(git branch --show-current)
@@ -353,31 +354,41 @@ done_spec() { # $1=工作区 $2=feat $3=新文件：改一处代码并提交，�
 }
 expect_out "主工作区收录并就地启动" "已关联 feat-t-000001" bash scripts/ai-task-pool.sh intake "主线上的需求"
 save "$M" start
-git_q worktree add -q "$W/w1"; git_q worktree add -q "$W/w3"
-expect_out "带着主线 Spec 副本的工作区照常收录并启动" "已关联 feat-t-000002" at "$W/w1" bash scripts/ai-task-pool.sh intake "另一个工作区里的需求"
-[ -f process/task-pool/T-000002.md ] && [ ! -e "$W/w1/process/task-pool/T-000002.md" ] \
+git_q worktree add -q "$M/.worktrees/w1"; git_q worktree add -q "$M/.worktrees/w3"
+# 嵌套工作区：改已跟踪文件、加未跟踪文件，主工作区指纹不变、子工作区指纹改变，且两边都是 64 位十六进制
+hex64() { [[ "$1" =~ ^[0-9a-f]{64}$ ]]; }
+m_fp0=$(bash scripts/ai-state-id.sh); w1_fp0=$(at "$M/.worktrees/w1" bash scripts/ai-state-id.sh)
+printf 'edit\n' >>"$M/.worktrees/w1/src/a.txt"; printf 'new\n' >"$M/.worktrees/w1/src/untracked.txt"
+m_fp1=$(bash scripts/ai-state-id.sh); w1_fp1=$(at "$M/.worktrees/w1" bash scripts/ai-state-id.sh)
+hex64 "$m_fp0" && hex64 "$m_fp1" && [ "$m_fp0" = "$m_fp1" ] \
+  && ok_msg "嵌套工作区改动不影响主工作区状态指纹" || ng_msg "嵌套工作区改动影响了主工作区状态指纹" "$m_fp0 -> $m_fp1"
+hex64 "$w1_fp0" && hex64 "$w1_fp1" && [ "$w1_fp0" != "$w1_fp1" ] \
+  && ok_msg "嵌套工作区自身改动计入其状态指纹" || ng_msg "嵌套工作区自身改动未计入其状态指纹" "$w1_fp0 -> $w1_fp1"
+git -C "$M/.worktrees/w1" checkout -- src/a.txt && rm -f "$M/.worktrees/w1/src/untracked.txt"
+expect_out "带着主线 Spec 副本的工作区照常收录并启动" "已关联 feat-t-000002" at "$M/.worktrees/w1" bash scripts/ai-task-pool.sh intake "另一个工作区里的需求"
+[ -f process/task-pool/T-000002.md ] && [ ! -e "$M/.worktrees/w1/process/task-pool/T-000002.md" ] \
   && ok_msg "任务文件写进主工作区的任务池" || ng_msg "任务文件没有写进主工作区的任务池"
 [ ! -e process/task-pool/.lock ] && ok_msg "收录之后不留锁" || ng_msg "收录之后锁还在"
-[ -d "$W/w1/process/specs/active/feat-t-000002" ] && [ ! -e process/specs/active/feat-t-000002 ] \
+[ -d "$M/.worktrees/w1/process/specs/active/feat-t-000002" ] && [ ! -e process/specs/active/feat-t-000002 ] \
   && ok_msg "Spec 建在收录它的工作区里" || ng_msg "Spec 没有建在收录它的工作区里"
-file_has    "别的工作区里的需求来源仍是仓库内的相对路径" "$W/w1/process/specs/active/feat-t-000002/requirements.md" '`process/task-pool/T-000002.md`'
-expect_out  "别的工作区只续做自己的 Spec" "续做活跃 Spec：feat-t-000002" at "$W/w1" bash scripts/ai-task-pool.sh next
+file_has    "别的工作区里的需求来源仍是仓库内的相对路径" "$M/.worktrees/w1/process/specs/active/feat-t-000002/requirements.md" '`process/task-pool/T-000002.md`'
+expect_out  "别的工作区只续做自己的 Spec" "续做活跃 Spec：feat-t-000002" at "$M/.worktrees/w1" bash scripts/ai-task-pool.sh next
 expect_out  "主工作区只续做自己的 Spec" "续做活跃 Spec：feat-t-000001" bash scripts/ai-task-pool.sh next
-same        "各工作区的 list 输出相同" "$(bash scripts/ai-task-pool.sh list)" "$(at "$W/w1" bash scripts/ai-task-pool.sh list)"
+same        "各工作区的 list 输出相同" "$(bash scripts/ai-task-pool.sh list)" "$(at "$M/.worktrees/w1" bash scripts/ai-task-pool.sh list)"
 case "$(bash scripts/ai-task-pool.sh list)" in *关联异常*) ng_msg "别的工作区里在做的任务被标成关联异常" ;; *) ok_msg "别的工作区里在做的任务显示进行中" ;; esac
 mkdir process/task-pool/.lock
-expect_fail "任务池的锁全仓库只有一把" "另一进程修改" at "$W/w1" bash scripts/ai-task-pool.sh add "锁着的时候"
+expect_fail "任务池的锁全仓库只有一把" "另一进程修改" at "$M/.worktrees/w1" bash scripts/ai-task-pool.sh add "锁着的时候"
 [ -z "$(ls -A process/task-pool | grep '^\.w')" ] && ok_msg "撞锁之后，试探用的目录没有留在任务池里" || ng_msg "试探用的目录留在了任务池里"
 # 锁建不出来、任务池里又建不了别的东西（用一个假的 mkdir 让试探失败，模拟宿主限制了写入范围）：报写不进去，不说有别的进程
 mkdir -p "$TMP/fakebin2"; printf '%s\n' '#!/usr/bin/env bash' 'case "$*" in */task-pool/.w*) exit 1 ;; esac' 'exec /usr/bin/mkdir "$@"' >"$TMP/fakebin2/mkdir"; chmod +x "$TMP/fakebin2/mkdir"
-out=$(cd "$W/w1" && PATH="$TMP/fakebin2:$PATH" bash scripts/ai-task-pool.sh add "任务池写不进去的时候" 2>&1); rc=$?
+out=$(cd "$M/.worktrees/w1" && PATH="$TMP/fakebin2:$PATH" bash scripts/ai-task-pool.sh add "任务池写不进去的时候" 2>&1); rc=$?
 case "$rc:$out" in 0:*|*另一进程*) ng_msg "任务池写不进去时的提示不对" "$out" ;; *写不进去*) ok_msg "任务池写不进去时报真实原因" ;; *) ng_msg "任务池写不进去时的提示不对" "$out" ;; esac
 rmdir process/task-pool/.lock
 : >process/task-pool/.lock          # 锁现在是个文件；旧脚本留下的是目录，上面两条用的就是目录
-expect_fail "锁是文件时同样挡回" "另一进程修改" at "$W/w1" bash scripts/ai-task-pool.sh add "锁着的时候"
+expect_fail "锁是文件时同样挡回" "另一进程修改" at "$M/.worktrees/w1" bash scripts/ai-task-pool.sh add "锁着的时候"
 # 锁不靠 mkdir 排他（WSL 里 uutils 的 mkdir 不排他）：让 mkdir 对锁总是「成功」，那把文件锁仍然挡得住
 mkdir -p "$TMP/fakebin3"; printf '%s\n' '#!/usr/bin/env bash' 'case "$*" in */task-pool/.lock) exit 0 ;; esac' 'exec /usr/bin/mkdir "$@"' >"$TMP/fakebin3/mkdir"; chmod +x "$TMP/fakebin3/mkdir"
-out=$(cd "$W/w1" && PATH="$TMP/fakebin3:$PATH" bash scripts/ai-task-pool.sh add "mkdir 不排他的时候" 2>&1); rc=$?
+out=$(cd "$M/.worktrees/w1" && PATH="$TMP/fakebin3:$PATH" bash scripts/ai-task-pool.sh add "mkdir 不排他的时候" 2>&1); rc=$?
 case "$rc:$out" in 0:*|*已收集*) ng_msg "任务池的锁靠的是 mkdir：mkdir 不排他时两个进程都拿得到" "$out" ;; *另一进程*) ok_msg "任务池的锁不靠 mkdir 排他" ;; *) ng_msg "mkdir 不排他时的提示不对" "$out" ;; esac
 rm -f process/task-pool/.lock
 st=$(bash scripts/ai-gate.sh status)
@@ -385,12 +396,12 @@ st=$(bash scripts/ai-gate.sh status)
   && ok_msg "status 列出别的工作区在途的 Spec" || ng_msg "status 没有列出别的工作区在途的 Spec" "$st"
 printf '%s\n' "$st" | awk '/feat-t-000001 /{a=NR} /别的工作区/&&!b{b=NR} END{exit !(a&&b&&a<b)}' \
   && ok_msg "status 先列自己的 Spec，再列别的工作区的" || ng_msg "status 的先后顺序不对" "$st"
-[ "$(at "$W/w1" bash scripts/ai-gate.sh status | grep -c 'feat-t-000001 ')" = 1 ] \
+[ "$(at "$M/.worktrees/w1" bash scripts/ai-gate.sh status | grep -c 'feat-t-000001 ')" = 1 ] \
   && ok_msg "带过来的副本不重复列出" || ng_msg "带过来的副本被重复列出"
-rs=$(at "$W/w1" bash scripts/ai-resume.sh owner 2>&1)
+rs=$(at "$M/.worktrees/w1" bash scripts/ai-resume.sh owner 2>&1)
 printf '%s\n' "$rs" | grep -q '主工作区在' && [ "$(printf '%s\n' "$rs" | grep -c '^  📂')" = 1 ] \
   && ok_msg "接手快照只列自己的 Spec 并指出主工作区" || ng_msg "接手快照没有只列自己的 Spec" "$rs"
-expect_fail "别的工作区里拒绝归档，并指出主工作区在哪" "归档在主工作区做（.*wt/main）" at "$W/w1" bash scripts/ai-task-pool.sh archive feat-t-000002
+expect_fail "别的工作区里拒绝归档，并指出主工作区在哪" "归档在主工作区做（.*wt/main）" at "$M/.worktrees/w1" bash scripts/ai-task-pool.sh archive feat-t-000002
 
 # 主工作区不是工作区的布局（主工作区是裸仓库、--separate-git-dir）：不认多个工作区，各工作区照旧各管各的
 git clone -q --bare "$M" "$W/bare.git" && git -C "$W/bare.git" worktree add -q -b b1 "$W/b1" && git -C "$W/bare.git" worktree add -q -b b2 "$W/b2"
@@ -416,7 +427,7 @@ expect_out  "主工作区没装脚手架：任务文件收进所在工作区自�
 git_q worktree add -q -b feat-t-000001 "$W/w2"
 expect_out  "挪到同名分支的工作区后，那里续做它" "续做活跃 Spec：feat-t-000001" at "$W/w2" bash scripts/ai-task-pool.sh next
 expect_out  "挪走以后主工作区不再被它挡住" "暂无待办" bash scripts/ai-task-pool.sh next
-expect_out  "分支名不同的工作区不把它当成自己的" "已关联 feat-t-000003" at "$W/w3" bash scripts/ai-task-pool.sh intake "第三个工作区里的需求"
+expect_out  "分支名不同的工作区不把它当成自己的" "已关联 feat-t-000003" at "$M/.worktrees/w3" bash scripts/ai-task-pool.sh intake "第三个工作区里的需求"
 mv "$W/w2" "$W/w2-gone"
 expect_out  "同名分支的工作区目录不在了，它回到主工作区" "续做活跃 Spec：feat-t-000001" bash scripts/ai-task-pool.sh next
 [ -z "$(bash scripts/ai-gate.sh status 2>&1 >/dev/null)" ] && ok_msg "目录不在了的工作区不让 status 报错" || ng_msg "目录不在了的工作区让 status 报错"
@@ -426,20 +437,20 @@ expect_out  "还没提交就开了同名分支的工作区时，Spec 仍归主�
 git_q worktree remove "$W/w5" && git_q branch -q -D feat-loose; rm -rf process/specs/active/feat-loose
 
 # 正式验证同一时间只跑一个
-(cd "$W/w1" && bash scripts/ai-verify.sh --spec feat-t-000002 >"$TMP/v1.out" 2>&1; echo $? >"$TMP/v1.rc") &
+(cd "$M/.worktrees/w1" && bash scripts/ai-verify.sh --spec feat-t-000002 >"$TMP/v1.out" 2>&1; echo $? >"$TMP/v1.rc") &
 sleep 1
-(cd "$W/w3" && bash scripts/ai-verify.sh --spec feat-t-000003 >"$TMP/v3.out" 2>&1; echo $? >"$TMP/v3.rc")
+(cd "$M/.worktrees/w3" && bash scripts/ai-verify.sh --spec feat-t-000003 >"$TMP/v3.out" 2>&1; echo $? >"$TMP/v3.rc")
 wait
-[ "$(cat "$TMP/v1.rc")$(cat "$TMP/v3.rc")" = 00 ] && [ ! -e "$W/w3/process/specs/active/feat-t-000003/.attempts" ] \
+[ "$(cat "$TMP/v1.rc")$(cat "$TMP/v3.rc")" = 00 ] && [ ! -e "$M/.worktrees/w3/process/specs/active/feat-t-000003/.attempts" ] \
   && ok_msg "两个工作区同时验证：后发起的等前一个结束，都不记失败" || ng_msg "两个工作区同时验证互相撞了" "$(cat "$TMP/v3.out")"
 file_has    "等待提示里有持锁的进程号和锁文件位置" "$TMP/v3.out" "进程 [0-9][0-9]*）.*ai-verify.lock"
 echo 999999 >.git/ai-verify.lock
-vout=$(at "$W/w1" timeout 30 bash scripts/ai-verify.sh --spec feat-t-000002 2>&1); vrc=$?
+vout=$(at "$M/.worktrees/w1" timeout 30 bash scripts/ai-verify.sh --spec feat-t-000002 2>&1); vrc=$?
 case "$vrc:$vout" in 0:*等它结束*) ng_msg "锁里记的进程不在了却还在等" "$vout" ;; 0:*) ok_msg "锁里记的进程已经不在时不等待" ;; *) ng_msg "残留的锁挡住了验证" "$vout" ;; esac
 [ ! -e .git/ai-verify.lock ] && ok_msg "验证结束后不留锁" || ng_msg "验证结束后锁还在"
 mkdir .git/port
-expect_fail "检查失败时照常记失败" "验证失败" at "$W/w1" bash scripts/ai-verify.sh --spec feat-t-000002
-rmdir .git/port; rm -f "$W/w1/process/specs/active/feat-t-000002/.attempts"
+expect_fail "检查失败时照常记失败" "验证失败" at "$M/.worktrees/w1" bash scripts/ai-verify.sh --spec feat-t-000002
+rmdir .git/port; rm -f "$M/.worktrees/w1/process/specs/active/feat-t-000002/.attempts"
 [ ! -e .git/ai-verify.lock ] && ok_msg "验证失败后也不留锁" || ng_msg "验证失败后锁还在"
 vout=$(at "$SB" bash scripts/ai-verify.sh --spec t-verify 2>&1)
 case "$vout" in *等它结束*) ng_msg "没有别的验证在跑时也打印了等待提示" "$vout" ;; *) ok_msg "没有别的验证在跑时不等待、不多输出" ;; esac
@@ -463,18 +474,23 @@ at "$SB" bash scripts/ai-verify.sh --spec t-verify >/dev/null 2>&1
 rm -f "$SB/harness/verify.conf"
 
 # 合回主线：归档只在主工作区做，按主线当时的状态复核
-done_spec "$W/w1" feat-t-000002 b.txt; done_spec "$W/w3" feat-t-000003 c.txt
+done_spec "$M/.worktrees/w1" feat-t-000002 b.txt; done_spec "$M/.worktrees/w3" feat-t-000003 c.txt
 save "$M" pool
-expect_out  "三道门的记录对得上时 status 显示可归档" "三道门已通过" at "$W/w1" bash scripts/ai-gate.sh status
-(cd "$W/w1" && git_q merge -q --no-edit "$MB") && git_q merge -q --ff-only w1
-[ "$(bash scripts/ai-gate.sh status | grep -c 'feat-t-000002 ')" = 1 ] && ! at "$W/w1" bash scripts/ai-task-pool.sh next | grep -q 'feat-t-000002' \
+[ -z "$(git ls-files -s -- .worktrees)" ] \
+  && ok_msg "主工作区提交不把 .worktrees 记成 gitlink" || ng_msg "主工作区把 .worktrees 记进了 Git 索引" "$(git ls-files -s -- .worktrees)"
+expect_out  "三道门的记录对得上时 status 显示可归档" "三道门已通过" at "$M/.worktrees/w1" bash scripts/ai-gate.sh status
+(cd "$M/.worktrees/w1" && git_q merge -q --no-edit "$MB") && git_q merge -q --ff-only w1
+[ "$(bash scripts/ai-gate.sh status | grep -c 'feat-t-000002 ')" = 1 ] && ! at "$M/.worktrees/w1" bash scripts/ai-task-pool.sh next | grep -q 'feat-t-000002' \
   && ok_msg "分支名不同于 Spec 名的工作区合入主线后，这个 Spec 归主工作区" || ng_msg "合入主线后 Spec 的归属不对"
 expect_out  "合入后在主工作区归档" "已归档 feat-t-000002" bash scripts/ai-task-pool.sh archive feat-t-000002
 ls process/specs/archive/*/feat-t-000002/T-000002.md >/dev/null 2>&1 && ok_msg "别的工作区里做的任务，任务文件也随 Spec 归档" || ng_msg "任务文件没有随 Spec 归档"
 expect_out  "已归档的 Spec 单独查看时显示不变" "三道门已通过" bash scripts/ai-gate.sh status feat-t-000002
 save "$M" archive
-(cd "$W/w3" && git_q merge -q --no-edit "$MB")
-expect_out  "别的线先合入后，记录过期的 Spec 不再显示可归档" "已不对应当前状态" at "$W/w3" bash scripts/ai-gate.sh status
+expect_ok "归档后移除嵌套工作区 w1" git_q worktree remove "$M/.worktrees/w1"
+[ -z "$(git status --porcelain)" ] \
+  && ok_msg "移除嵌套工作区后主工作区干净" || ng_msg "移除嵌套工作区后主工作区有残留变更" "$(git status --porcelain)"
+(cd "$M/.worktrees/w3" && git_q merge -q --no-edit "$MB")
+expect_out  "别的线先合入后，记录过期的 Spec 不再显示可归档" "已不对应当前状态" at "$M/.worktrees/w3" bash scripts/ai-gate.sh status
 git_q merge -q --ff-only w3
 expect_fail "后合入的线没有重新验证就归档被拒" "已失效" bash scripts/ai-task-pool.sh archive feat-t-000003
 # 主线上的 Spec 归档之后，带着它旧副本、还没同步的工作区仍只认自己的

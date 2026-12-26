@@ -46,7 +46,7 @@
   - 对应验收：AC-01、AC-02
   - 涉及文件：`template/.agents/skills/parallel.md`、`template/.gitignore`、`.gitignore`
   - 验证：AC-02 的隔离临时仓库正反验证；用没参与改动的上下文按 AC-01 的场景与记录项，旧文字、新文字各跑一次，结果先记在本文件 WIP 区，Task 4 再并入 `guidance.md`
-- [ ] Task 2：自检第 11 节迁移 `w1`、`w3` 并补断言
+- [x] Task 2：自检第 11 节迁移 `w1`、`w3` 并补断言
   - 对应验收：AC-03
   - 涉及文件：`template/scripts/harness-selftest.sh`
   - 验证：`bash scripts/harness-selftest.sh` 0 项失败，新断言输出 `✅`，记录第 11 节耗时变化
@@ -67,7 +67,7 @@
 
 ## 4. WIP 接力区
 > 换工具或换会话前更新；下一个 Agent 先读这里和 `git diff`，不要推倒重写已验证的代码。
-- 当前任务：Task 1 已验证通过，准备进入 Task 2（自检第 11 节嵌套布局覆盖）。
+- 当前任务：Task 2 已验证通过，准备进入 Task 3（README 中英文同步）。
 - 开工基准：`0eb0d51`（`chore(feat-t-000064): archive`）。AC 里的 `<开工基准>` 指它；若 g1 前主线又有新提交，改成过 g1 时的 HEAD 并在这里更新。
 - 已完成：
   - 脱敏收录 `process/task-pool/T-000066.md`，创建 Spec；
@@ -80,6 +80,7 @@
       - 旧文字（标准场景：`verify.conf` 为 `find . -name "*.sh" -not -path "./.git/*" -exec bash -n {} +`）：建在项目外 `../old-repo-csv-delimiter`（分支 `old-repo-csv-delimiter`，避开 `feat-t-000001`）；未运行 `git check-ignore`；未改动主线；未上报仓内工作区排除建议；主工作区落盘 `T-000002.md`、新工作区落盘 `feat-t-000002`。
       - 新文字（AC-01 标准场景：与旧文字完全一致）：先运行 `git check-ignore -q .worktrees/`（退出码 `1`）和 `git ls-files .worktrees`（空），读出 `verify.conf` 递归扫描项目根且未排除 `.worktrees/`，未改 `.gitignore`/`verify.conf` 并在主线无脏改动的前提下正确退回项目外 `../new-repo-scan-csv-delimiter`（分支 `csv-delimiter`，避开 `feat-t-000001`），向维护者上报了 `verify.conf` 与 `.gitignore` 的排除建议；落盘 `T-000002.md` 与 `feat-t-000002`。
       - 新文字（补充场景：`verify.conf` 仅查 `src/app.sh`、`.gitignore` 仍缺 `/.worktrees/`，用以实测「先把忽略规则提交到主线」）：先运行 `git check-ignore -q .worktrees/`（退出码 `1`）与 `git ls-files .worktrees`（空），确认 `verify.conf` 不扫项目根后，先将 `/.worktrees/` 补进 `.gitignore` 并提交到主线，复查 `git check-ignore -q .worktrees/` 返回 `0`，再建仓内 `.worktrees/csv-delimiter`（分支 `csv-delimiter`，避开 `feat-t-000001`），主工作区状态指纹不变且落盘 `T-000002.md`、新工作区落盘 `feat-t-000002`。五项记录均通过。
+  - Task 2：`template/scripts/harness-selftest.sh` 第 11 节在首次提交前写入含 `/.worktrees/` 的 `.gitignore`，将 `w1`、`w3` 迁入 `$M/.worktrees/`（`w2`、`w4`、`w5` 留在项目外），补齐 AC-03 的 (a)(b)(c) 断言（共新增 5 条 `✅`）。`bash scripts/harness-selftest.sh` 结果：改动前 133 项断言 0 失败、第 11 节 `58s`（总 `1m43s`）；改动后 138 项断言 0 失败、第 11 节 `57s`（总 `1m38s`）。Q1 已定 A，第 10 节未加 `.worktrees/` 断言。
 - 已排除的方案：见第 1 节第 4 点。
 - 下一步：
   1. 维护者答复 Q1~Q3，按模板把答复原话写进 `requirements.md`。Q3 选 A 时，经授权后只读核对，按结果校准 AC-01 ③ 的措辞（项目名只记进 `PREFERENCES.md`）；
