@@ -1,0 +1,44 @@
+# 任务与接力：feat-t-000067
+
+> 门禁状态以 `bash scripts/ai-gate.sh status feat-t-000067` 为准；`.gates` 由脚本维护，禁止手改。
+
+## 1. 方案
+- 思路：前置条件按「先看会不会出事，再看要不要补忽略规则」排，前一条不满足直接退回项目外目录，什么都不改；补忽略规则只走 `.git/info/exclude`，并行流程里不再有改主线的路径。
+  1. **为什么不提交 `.gitignore`**：走到 `parallel.md` 的前提是主线有活跃 Spec。`template/AGENTS.md` 第 7 行只放行注释与说明文档、且要求没有活跃 Spec；`.gitignore` 是配置。`ai-state-id.sh` 用 `git ls-files --stage` 计入已跟踪的 `.gitignore`，提交后主线 Spec 的 `verification.md` 与 `review.md` 都对不上。新装与按 `upgrade.md` 第 5 步升级的项目本来就带这一行，走到返回 1 的只有漏升级或删过这一行的项目，频率低，不值得为它保留一条改主线的路径。
+  2. **为什么 `.git/info/exclude` 够用**：它在公共 Git 目录里，所有工作区共用；`ls-files --exclude-standard` 读它，但它不是被跟踪的文件，不进指纹；工作区本来就是本机的，不需要别的克隆也忽略。2026-12-27 规划时已在隔离临时仓实测：写入前 `git check-ignore -q .worktrees/` 返回 1，写入后返回 0；建 `.worktrees/w1` 后主工作区 `git add -A`，`git ls-files -s -- .worktrees` 与 `git status --porcelain` 都为空（指纹对比留到 Task 1 用 `ai-state-id.sh` 补）。宿主沙箱把 `.git` 设为只读时写不进去，按「再查一次仍不为 0 就用项目外目录」自然兜住。
+  3. **为什么先查命令与项目规则**：它不满足时无论忽略规则如何都只能用项目外目录，先查它就不会白写 exclude。
+- 改动文件：
+  - `template/.agents/skills/parallel.md` Step 1 第 1 条（拟定措辞，实现时可微调，须满足 AC-01 并经 AC-03 对照）：「在主工作区里 `git worktree add .worktrees/<简称>`；分支名默认等于简称，简称别和已有的活跃 Spec 或分支同名。按顺序确认下面两条，都满足才用 `.worktrees/<简称>`；有一条不满足就把目录放在项目目录外面（如 `<项目目录>-<简称>`），除 `.git/info/exclude` 外不为此改任何文件：
+    - ① 项目的检查命令（`harness/verify.conf` 及自带的根级检查脚本）、构建上下文（如 Docker 的 `.dockerignore`）、监听和清理命令不会扫进或删掉 `.worktrees/`，且项目自身规则未禁止在仓内建工作区；不满足时把排除建议报给人。
+    - ② 在主工作区运行 `git check-ignore -q .worktrees/`：返回 0 可用；返回 1 时把 `/.worktrees/` 写进 `.git/info/exclude`（不入库，各工作区共用）再查一次，仍不为 0 就不用，想写进 `.gitignore` 的报给人；返回其他退出码时停下说明原因。`git ls-files .worktrees` 有输出时也不用。」
+  - `docs/architecture/modules/guidance.md` 第 19 行：2026-12-26 那段压成决策理由、前置条件来由与未测边界；补 2026-12-27 的改动理由与 AC-03 结论；删掉「先补 `/.worktrees/` 并提交主线……主工作区指纹不变」。
+  - 已核对不改：`README.md` 第 124 行与 `README.en.md` 第 67 行只写「默认放 `.worktrees/`，不满足前置条件时放项目外」，与新文字一致；`skill/SKILL.md`、`upgrade.md` 不涉及前置条件；`harness-selftest.sh` 不校验 `parallel.md` 措辞，第 11 节用 `.gitignore` 建夹具，与指南里补忽略规则的方式无关。
+- 影响与风险：
+  - **兼容**：默认目录、模板 `.gitignore`、脚本都不变；已建的工作区不受影响。
+  - **只在本机生效**：靠 exclude 补的忽略规则不随仓库走；换一台机器或另一个克隆开工作区时会再走一次前置条件，结果相同，不会出错。
+  - **漏报**：AI 可能不把「想写进 `.gitignore`」报给人，后果只是该项目一直靠 exclude，不影响正确性。
+  - **措辞效果未经对照前不下结论**：按 `MEMORY.md`「行为类结论先实测」，用 AC-03 的新旧文字对照判断。
+
+## 2. 任务
+> 每次只做一个 `[ ]`；完成后先验证，再勾 `[x]` 并提交。
+- [ ] Task 1：改 `parallel.md`，实测 exclude 路径，做新旧文字对照
+  - 对应验收：AC-01、AC-02、AC-03
+  - 涉及文件：`template/.agents/skills/parallel.md`
+  - 验证：AC-01 逐项核对与 `git grep`；AC-02 在隔离临时仓跑完并记录 `ai-state-id.sh` 前后输出；AC-03 由没参与改动的上下文按 S1、S2 各跑旧文字、新文字一次，按落盘状态判定，结果记进 WIP 区
+- [ ] Task 2：精简 `guidance.md`，一致性核对、体积检查与正式验证
+  - 对应验收：AC-04、AC-05
+  - 涉及文件：`docs/architecture/modules/guidance.md`
+  - 验证：该行改动前后字符数；`git diff --stat <开工基准>..HEAD`；`bash scripts/ai-check-bloat.sh`；`bash scripts/ai-verify.sh --spec feat-t-000067`
+
+## 3. 发现但不碰
+> 范围外的问题只记录：位置 / 现象 / 建议归属。
+- 无
+
+## 4. WIP 接力区
+> 换工具或换会话前更新；下一个 Agent 先读这里和 `git diff`，不要推倒重写已验证的代码。
+- 当前任务：写完需求与方案，过 g1。
+- 开工基准：`36bc227`（`chore(T-000067): queue feat-t-000066 CR suggestion on parallel.md precondition order`）。AC 里的 `<开工基准>` 指它。
+- 已完成：维护者 2026-12-27「按推荐」写进任务文件；`start-next` 建 Spec；规划时实测 `.git/info/exclude` 路径（见方案第 2 点）。
+- 环境：本会话宿主沙箱里 Git Bash 报 `NtCreateDirectoryObject ... 0xC0000022`、`bash` 解析到 WSL 报 `Bash/E_ACCESSDENIED`，脚本命令要在沙箱外用 `C:\Program Files\Git\bin\bash.exe` 跑。
+- 已排除的方案：只调换顺序（见 requirements.md Q1 选项 A）；把 exclude 路径写进自检（feat-t-000066 Q1 已定不强制，且自检不校验指南措辞）。
+- 下一步：过 g1 并提交；Task 1。
