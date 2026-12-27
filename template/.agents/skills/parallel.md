@@ -6,7 +6,7 @@
 ## Step 1: 开工作区
 1. 在主工作区里 `git worktree add .worktrees/<简称>`；分支名默认等于简称，简称别和已有的活跃 Spec 或分支同名。按顺序确认下面两条，都满足才用 `.worktrees/<简称>`；有一条不满足就把目录放在项目目录外面（如 `<项目目录>-<简称>`），除 `.git/info/exclude` 外不为此改任何文件：
    - ① 项目的检查命令（`harness/verify.conf` 及自带的根级检查脚本）、构建上下文（如 Docker 的 `.dockerignore`）、监听和清理命令不会扫进或删掉 `.worktrees/`，且项目自身规则未禁止在仓内建工作区；不满足时把排除建议报给人。
-   - ② 在主工作区运行 `git check-ignore -q .worktrees/`：返回 0 可用；返回 1 时把 `/.worktrees/` 写进 `.git/info/exclude`（不入库，各工作区共用）再查一次，仍不为 0 就不用，想写进 `.gitignore` 的报给人；返回其他退出码时停下说明原因。`git ls-files .worktrees` 有输出时也不用。
+   - ② 在主工作区运行 `git check-ignore -q .worktrees/`：返回 0 可用；返回 1 时把 `/.worktrees/` 写进 `.git/info/exclude`（不入库，各工作区共用）再查一次，仍不为 0 就不用，想写进 `.gitignore` 的报给人；返回其他退出码时停下说明原因，改用项目外目录。`git ls-files .worktrees` 有输出时也不用。
 2. 进入那个目录，照常 `bash scripts/ai-task-pool.sh intake "原话"`；需求已经排在任务池里的用 `start-next`。
 3. 已经在主工作区启动的 Spec 要挪出去做：先提交，再 `git worktree add -b <Spec 名> <目录>`，分支名必须等于 Spec 名；目录和前置条件同第 1 条。
 4. 被 Git 忽略的本地文件（`PREFERENCES.md`、`.env` 这类）新工作区里没有：从主工作区读或拷；依赖按项目的安装说明装。工作区在项目目录里时，可能误用上层的依赖或配置，依赖在新工作区另装。
