@@ -25,7 +25,7 @@
   - 对应验收：AC-01、AC-02、AC-03
   - 涉及文件：`template/.agents/skills/parallel.md`
   - 验证：AC-01 逐项核对与 `git grep`；AC-02 在隔离临时仓跑完并记录 `ai-state-id.sh` 前后输出；AC-03 由没参与改动的上下文按 S1、S2 各跑旧文字、新文字一次，按落盘状态判定，结果记进 WIP 区
-- [ ] Task 2：精简 `guidance.md`，一致性核对、体积检查与正式验证
+- [x] Task 2：精简 `guidance.md`，一致性核对、体积检查与正式验证
   - 对应验收：AC-04、AC-05
   - 涉及文件：`docs/architecture/modules/guidance.md`
   - 验证：该行改动前后字符数；`git diff --stat <开工基准>..HEAD`；`bash scripts/ai-check-bloat.sh`；`bash scripts/ai-verify.sh --spec feat-t-000067`
@@ -36,7 +36,7 @@
 
 ## 4. WIP 接力区
 > 换工具或换会话前更新；下一个 Agent 先读这里和 `git diff`，不要推倒重写已验证的代码。
-- 当前任务：Task 1 已完成（待重过 g1 后提交）；下一步 Task 2。
+- 当前任务：Task 1~2 完成，待过 g2 后做独立审查。
 - 开工基准：`36bc227`（`chore(T-000067): queue feat-t-000066 CR suggestion on parallel.md precondition order`）。AC 里的 `<开工基准>` 指它。
 - 已完成：维护者 2026-12-27「按推荐」写进任务文件；`start-next` 建 Spec；规划时实测 `.git/info/exclude` 路径（见方案第 2 点）；过 g1（`c04524f`）。
   - Task 1：`parallel.md` Step 1 第 1 条按拟定措辞改完（① 命令与项目规则、② 忽略规则；返回 1 只写 `.git/info/exclude`），`git grep -n '提交到主线' -- template/` 无输出。
@@ -48,7 +48,8 @@
       - S2 新文字：写 exclude、复查返回 0 后建 `.worktrees/semicolon-sep`；主线只多收录提交；`.gitignore` 未动；报了可选写进 `.gitignore`。通过。
       - 四个主工作区 `git status --porcelain` 与 `git ls-files -s -- .worktrees` 均为空；简称都避开 `feat-t-000001`。
       - 结论：新文字两场景都符合预期；但本次旧文字也没有提交主线（S1 看完两条才动手、S2 选了旧文字括号里的 exclude），单次对照没有增量证据。旧文字提交主线的失败路径只在 feat-t-000066 的补充场景（与 S2 同构）里出现过 1 次，即旧文字在该场景 2 次里 1 次提交主线；本次改动的依据主要是去掉与 `template/AGENTS.md` 第 7 行冲突的写法，不是行为改善的统计。
-    - AC-03 的通过条件原写「主线 HEAD 不变」，忽略了收录时任务文件本就提交进主工作区任务池（只动 `process/`），改为「主线没有 `process/` 以外的改动」并 `reset g1`。
+    - AC-03 的通过条件原写「主线 HEAD 不变」，忽略了收录时任务文件本就提交进主工作区任务池（只动 `process/`），改为「主线没有 `process/` 以外的改动」并 `reset g1` 后重过（`45cd5eb`）；Task 1 提交 `96bf120`。
+  - Task 2：`guidance.md` 第 19 行把 2026-12-26 那段压成失败路径与退回规则，补 2026-12-27 改用 exclude 的理由与对照结论，删去「提交主线……指纹不变」；该行 1238 → 1040 字符。核对 README 中英文（第 124 / 67 行只写默认位置）、`skill/SKILL.md`、`upgrade.md`、自检（不校验指南措辞）均无需改；`git diff --stat 36bc227..HEAD -- . ':!process'` 只列 `parallel.md` 与 `guidance.md`；`ai-check-bloat.sh` 通过；`ai-verify.sh --spec feat-t-000067` PASS（99s）。
 - 环境：本会话宿主沙箱里 Git Bash 报 `NtCreateDirectoryObject ... 0xC0000022`、`bash` 解析到 WSL 报 `Bash/E_ACCESSDENIED`，脚本命令要在沙箱外用 `C:\Program Files\Git\bin\bash.exe` 跑。
 - 已排除的方案：只调换顺序（见 requirements.md Q1 选项 A）；把 exclude 路径写进自检（feat-t-000066 Q1 已定不强制，且自检不校验指南措辞）。
-- 下一步：重过 g1 并提交 Task 1；Task 2。
+- 下一步：过 g2；按 `code-review.md` 请未参与的上下文做独立审查（审查范围 `36bc227...HEAD`）。
