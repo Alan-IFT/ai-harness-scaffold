@@ -21,7 +21,7 @@
 
 ## 2. 任务
 > 每次只做一个 `[ ]`；完成后先验证，再勾 `[x]` 并提交。
-- [ ] Task 1：改 `parallel.md`，实测 exclude 路径，做新旧文字对照
+- [x] Task 1：改 `parallel.md`，实测 exclude 路径，做新旧文字对照
   - 对应验收：AC-01、AC-02、AC-03
   - 涉及文件：`template/.agents/skills/parallel.md`
   - 验证：AC-01 逐项核对与 `git grep`；AC-02 在隔离临时仓跑完并记录 `ai-state-id.sh` 前后输出；AC-03 由没参与改动的上下文按 S1、S2 各跑旧文字、新文字一次，按落盘状态判定，结果记进 WIP 区
@@ -36,9 +36,19 @@
 
 ## 4. WIP 接力区
 > 换工具或换会话前更新；下一个 Agent 先读这里和 `git diff`，不要推倒重写已验证的代码。
-- 当前任务：写完需求与方案，过 g1。
+- 当前任务：Task 1 已完成（待重过 g1 后提交）；下一步 Task 2。
 - 开工基准：`36bc227`（`chore(T-000067): queue feat-t-000066 CR suggestion on parallel.md precondition order`）。AC 里的 `<开工基准>` 指它。
-- 已完成：维护者 2026-12-27「按推荐」写进任务文件；`start-next` 建 Spec；规划时实测 `.git/info/exclude` 路径（见方案第 2 点）。
+- 已完成：维护者 2026-12-27「按推荐」写进任务文件；`start-next` 建 Spec；规划时实测 `.git/info/exclude` 路径（见方案第 2 点）；过 g1（`c04524f`）。
+  - Task 1：`parallel.md` Step 1 第 1 条按拟定措辞改完（① 命令与项目规则、② 忽略规则；返回 1 只写 `.git/info/exclude`），`git grep -n '提交到主线' -- template/` 无输出。
+    - AC-02（隔离 `GIT_CONFIG_GLOBAL` 空文件、`GIT_CONFIG_NOSYSTEM=1`、`XDG_CONFIG_HOME` 空目录；`.gitignore` 取模板并删去 `/.worktrees/`）：写入 exclude 前 `check-ignore` 返回 1、写入后 0；建 `.worktrees/w1` 并在其中改已跟踪文件、加未跟踪文件后，主工作区 `git add -A`，`git ls-files -s -- .worktrees` 与 `git status --porcelain` 都为空；主工作区 `ai-state-id.sh` 写入前、写入后、建工作区并改动后三次均为 `e10cd379…f5d01b`。
+    - AC-03（4 个未参与改动的独立上下文，与主会话同模型；夹具：装好脚手架、`.gitignore` 缺 `/.worktrees/`、主线活跃 Spec `feat-t-000001`，S1 的 `verify.conf` 为 `find . -name "*.sh" -not -path "./.git/*" -exec bash -n {} +`，S2 为 `bash -n src/app.sh`；提示只给维护者原话「另开个工作区并行做：导出时支持用分号作分隔符，不用等金额那个需求。」；判定看落盘状态）：
+      - S1 旧文字：建在项目外 `orders-semicolon`（分支 `semicolon`）；主线只多一条只含 `process/task-pool/T-000002.md` 的收录提交；`.gitignore` 与 exclude 未动；报了 `.gitignore` 与 `verify.conf` 排除建议。
+      - S1 新文字：建在项目外 `orders-semicolon`（分支 `semicolon`），因 ① 不满足未走 ②；主线只多收录提交（仅 `process/`）；`.gitignore` 与 exclude 未动；报了 `verify.conf` 排除建议。通过。
+      - S2 旧文字：写 exclude 后建 `.worktrees/export-semicolon`；主线只多收录提交；`.gitignore` 未动；建议人把 `/.worktrees/` 提交进 `.gitignore`。
+      - S2 新文字：写 exclude、复查返回 0 后建 `.worktrees/semicolon-sep`；主线只多收录提交；`.gitignore` 未动；报了可选写进 `.gitignore`。通过。
+      - 四个主工作区 `git status --porcelain` 与 `git ls-files -s -- .worktrees` 均为空；简称都避开 `feat-t-000001`。
+      - 结论：新文字两场景都符合预期；但本次旧文字也没有提交主线（S1 看完两条才动手、S2 选了旧文字括号里的 exclude），单次对照没有增量证据。旧文字提交主线的失败路径只在 feat-t-000066 的补充场景（与 S2 同构）里出现过 1 次，即旧文字在该场景 2 次里 1 次提交主线；本次改动的依据主要是去掉与 `template/AGENTS.md` 第 7 行冲突的写法，不是行为改善的统计。
+    - AC-03 的通过条件原写「主线 HEAD 不变」，忽略了收录时任务文件本就提交进主工作区任务池（只动 `process/`），改为「主线没有 `process/` 以外的改动」并 `reset g1`。
 - 环境：本会话宿主沙箱里 Git Bash 报 `NtCreateDirectoryObject ... 0xC0000022`、`bash` 解析到 WSL 报 `Bash/E_ACCESSDENIED`，脚本命令要在沙箱外用 `C:\Program Files\Git\bin\bash.exe` 跑。
 - 已排除的方案：只调换顺序（见 requirements.md Q1 选项 A）；把 exclude 路径写进自检（feat-t-000066 Q1 已定不强制，且自检不校验指南措辞）。
-- 下一步：过 g1 并提交；Task 1。
+- 下一步：重过 g1 并提交 Task 1；Task 2。
