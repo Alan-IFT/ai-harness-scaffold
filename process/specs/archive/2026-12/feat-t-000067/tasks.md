@@ -36,7 +36,7 @@
 
 ## 4. WIP 接力区
 > 换工具或换会话前更新；下一个 Agent 先读这里和 `git diff`，不要推倒重写已验证的代码。
-- 当前任务：CR 第 1 轮通过（关键问题 0、建议 4），已按 MEMORY 例外当场改建议 1~4，重新验证后请审查者复核第 2 轮。
+- 当前任务：三道门已过（CR 第 2 轮关键问题 0、建议 0，`5d86e90`），归档。可复用结论：0 条（宿主沙箱里 Git Bash 起不来、`.git` 只读已在 README 写明，不另记 MEMORY）。
 - 开工基准：`36bc227`（`chore(T-000067): queue feat-t-000066 CR suggestion on parallel.md precondition order`）。AC 里的 `<开工基准>` 指它。
 - 已完成：维护者 2026-12-27「按推荐」写进任务文件；`start-next` 建 Spec；规划时实测 `.git/info/exclude` 路径（见方案第 2 点）；过 g1（`c04524f`）。
   - Task 1：`parallel.md` Step 1 第 1 条按拟定措辞改完（① 命令与项目规则、② 忽略规则；返回 1 只写 `.git/info/exclude`），`git grep -n '提交到主线' -- template/` 无输出。
@@ -52,5 +52,5 @@
   - Task 2：`guidance.md` 第 19 行把 2026-12-26 那段压成失败路径与退回规则，补 2026-12-27 改用 exclude 的理由与对照结论，删去「提交主线……指纹不变」；该行 1238 → 1040 字符。核对 README 中英文（第 124 / 67 行只写默认位置）、`skill/SKILL.md`、`upgrade.md`、自检（不校验指南措辞）均无需改；`git diff --stat 36bc227..HEAD -- . ':!process'` 只列 `parallel.md` 与 `guidance.md`；`ai-check-bloat.sh` 通过；`ai-verify.sh --spec feat-t-000067` PASS（99s）。
 - 环境：本会话宿主沙箱里 Git Bash 报 `NtCreateDirectoryObject ... 0xC0000022`、`bash` 解析到 WSL 报 `Bash/E_ACCESSDENIED`，脚本命令要在沙箱外用 `C:\Program Files\Git\bin\bash.exe` 跑。
 - 已排除的方案：只调换顺序（见 requirements.md Q1 选项 A）；把 exclude 路径写进自检（feat-t-000066 Q1 已定不强制，且自检不校验指南措辞）。
-- 下一步：重跑正式验证并过 g2；同一审查者做第 2 轮（只核对 `506096f` 的修复）；过 g3 后按 `archive-spec.md` 归档。
+- 下一步：无（已归档）。
 - CR 第 1 轮建议的处理（`506096f`）：1 `guidance.md`「主线必有活跃 Spec」与事实不符（工作区里启动的 Spec 只在分支上），改为「通常有」并把理由改成「配置不在放行范围」；2 `parallel.md` 其他退出码补「改用项目外目录」（AC-01 ③ 字面要求）；3 「各对应一条失败路径」改「主要对应」；4 任务文件注明 ①② 为旧编号。
